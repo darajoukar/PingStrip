@@ -15,27 +15,30 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
 {
     private const int CheckIntervalMs = 250;
     private const int Gap = 4;
+    private const int WmLButtonUp = 0x0202;
     private const int WmRButtonUp = 0x0205;
 
     private readonly Timer _timer = new() { Interval = CheckIntervalMs };
     private readonly HoverPopup _popup = new();
     private readonly TaskbarButtons _buttons = new();
     private readonly Action _showMenu;
+    private readonly Action<PingMonitor> _showHistory;
 
     private IReadOnlyList<PingMonitor> _monitors = new List<PingMonitor>();
     private AppSettings _settings = new();
     private StripImage? _image;
-    private (int Version, bool IsLight, int Height, float Scale, Compactness Compactness) _drawn;
-    private IReadOnlyList<int> _widths = new int[0];
-    private float _widthsScale;
+    private (int Version, bool IsLight, int Thickness, float Scale, Compactness Compactness, bool IsVertical) _drawn;
+    private IReadOnlyList<int> _lengths = new int[0];
+    private (int Thickness, float Scale, bool IsVertical) _measured;
     private Compactness _compactness;
     private bool _isPaused;
     private int _version;
     private IntPtr _taskbar;
 
-    public TaskbarStrip(Action showMenu)
+    public TaskbarStrip(Action showMenu, Action<PingMonitor> showHistory)
     {
         _showMenu = showMenu;
+        _showHistory = showHistory;
         _timer.Tick += delegate { UpdateWindow(); };
     }
 
@@ -44,7 +47,7 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
         _monitors = monitors;
         _settings = settings;
         _isPaused = isPaused;
-        _widthsScale = 0;
+        _measured = default;
         Redraw();
         _timer.Start();
     }
@@ -71,6 +74,17 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
             _showMenu();
             return;
         }
+        if (m.Msg == WmLButtonUp && _image != null)
+        {
+            long position = m.LParam.ToInt64();
+            int index = FindCell(_image, new Point((short)position, (short)(position >> 16)));
+            if (index >= 0)
+            {
+                _popup.Hide();
+                _showHistory(_monitors[index]);
+            }
+            return;
+        }
         base.WndProc(ref m);
     }
 
@@ -87,38 +101,43 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
         if (scale <= 0 || !Native.GetWindowRect(taskbar, out Native.Rect bar) || !Native.GetWindowRect(tray, out Native.Rect trayArea))
             return;
 
-        int height = bar.Bottom - bar.Top;
-        bool isHorizontal = height > 0 && bar.Right - bar.Left > height;
-        Native.ShowWindow(Handle, isHorizontal ? Native.SwShowNoActivate : Native.SwHide);
-        if (!isHorizontal)
-        {
-            _popup.Hide();
+        Rectangle barArea = ToRectangle(bar);
+        if (barArea.Width <= 0 || barArea.Height <= 0)
             return;
-        }
 
+        // Everything below works along the taskbar: from left to right, or from top to bottom.
+        bool isVertical = barArea.Height > barArea.Width;
+        Rectangle Along(Rectangle area) => isVertical ? StripLayout.Transpose(area) : area;
+        Rectangle along = Along(barArea);
+        int thickness = along.Height;
+
+        Native.ShowWindow(Handle, Native.SwShowNoActivate);
         bool isLight = IsLightTaskbar();
-        if (_widthsScale != scale)
+        if (_measured != (thickness, scale, isVertical))
         {
-            _widths = StripRenderer.MeasureWidths(_monitors, _settings, scale);
-            _widthsScale = scale;
+            _lengths = StripRenderer.MeasureLengths(_monitors, _settings, thickness, scale, isVertical);
+            _measured = (thickness, scale, isVertical);
         }
         _buttons.RefreshIfDue(taskbar);
         int gap = (int)(Gap * scale);
-        int right = StripLayout.FindRightEdge(trayArea.Left, FindNeighbours(taskbar), scale) - gap - (int)(_settings.Offset * scale);
-        _compactness = StripLayout.Choose(_widths, right - Math.Max(bar.Left, _buttons.Right + gap), _compactness, scale);
+        int buttonsEnd = isVertical ? _buttons.End.Y : _buttons.End.X;
+        int end = StripLayout.FindRightEdge(Along(ToRectangle(trayArea)).Left, FindNeighbours(taskbar).ConvertAll(Along), scale)
+            - gap - (int)(_settings.Offset * scale);
+        _compactness = StripLayout.Choose(_lengths, end - Math.Max(along.Left, buttonsEnd + gap), _compactness, scale);
 
-        var wanted = (_version, isLight, height, scale, _compactness);
+        var wanted = (_version, isLight, thickness, scale, _compactness, isVertical);
         if (_image == null || wanted != _drawn)
         {
             _image?.Dispose();
-            _image = StripRenderer.Render(_monitors, _settings, isLight, height, scale, _compactness, _isPaused);
+            _image = StripRenderer.Render(_monitors, _settings, isLight, thickness, scale, _compactness, _isPaused, isVertical);
             if (Native.SetLayeredBitmap(Handle, _image.Bitmap))
                 _drawn = wanted;
         }
 
-        int left = Math.Max(bar.Left, right - _image.Bitmap.Width);
-        Native.SetWindowPos(Handle, IntPtr.Zero, left - bar.Left, 0, _image.Bitmap.Width, height, Native.SwpNoActivate);
-        UpdatePopup(_image, left, bar, isLight);
+        int length = isVertical ? _image.Bitmap.Height : _image.Bitmap.Width;
+        Rectangle strip = Along(new Rectangle(Math.Max(along.Left, end - length), along.Top, length, thickness));
+        Native.SetWindowPos(Handle, IntPtr.Zero, strip.Left - barArea.Left, strip.Top - barArea.Top, strip.Width, strip.Height, Native.SwpNoActivate);
+        UpdatePopup(_image, strip.Location, isVertical, isLight);
     }
 
     private bool Attach(IntPtr taskbar)
@@ -151,24 +170,34 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
         return true;
     }
 
-    private void UpdatePopup(StripImage image, int left, Native.Rect bar, bool isLight)
+    private void UpdatePopup(StripImage image, Point origin, bool isVertical, bool isLight)
     {
         Point cursor = Cursor.Position;
-        if (Native.WindowFromPoint(cursor) == Handle)
+        int index = Native.WindowFromPoint(cursor) == Handle
+            ? FindCell(image, new Point(cursor.X - origin.X, cursor.Y - origin.Y))
+            : -1;
+        if (index < 0)
         {
-            for (int i = 0; i < image.Cells.Count; i++)
-            {
-                Rectangle cell = image.Cells[i];
-                cell.Offset(left, bar.Top);
-                if (cell.Contains(cursor))
-                {
-                    _popup.ShowNear(cell, Strings.Describe(_monitors[i], _isPaused), isLight);
-                    return;
-                }
-            }
+            _popup.Hide();
+            return;
         }
-        _popup.Hide();
+
+        Rectangle cell = image.Cells[index];
+        cell.Offset(origin);
+        _popup.ShowNear(cell, isVertical, _monitors[index], _settings, _isPaused, isLight, _version);
     }
+
+    private static int FindCell(StripImage image, Point point)
+    {
+        for (int i = 0; i < image.Cells.Count; i++)
+        {
+            if (image.Cells[i].Contains(point))
+                return i;
+        }
+        return -1;
+    }
+
+    private static Rectangle ToRectangle(Native.Rect area) => Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom);
 
     /// <summary>Windows of other taskbar tools, such as hardware monitors, and the widgets button.</summary>
     private List<Rectangle> FindNeighbours(IntPtr taskbar)
@@ -183,7 +212,7 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
         {
             Native.GetWindowThreadProcessId(child, out uint process);
             if (process != explorer && child != Handle && Native.IsWindowVisible(child) && Native.GetWindowRect(child, out Native.Rect area))
-                neighbours.Add(Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom));
+                neighbours.Add(ToRectangle(area));
         }
         return neighbours;
     }

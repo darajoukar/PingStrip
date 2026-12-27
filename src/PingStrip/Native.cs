@@ -18,6 +18,8 @@ internal static class Native
     private const int UlwAlpha = 2;
     private const int EmSetCueBanner = 0x1501;
     private const int DwmUseImmersiveDarkMode = 20;
+    private const int DwmWindowCornerPreference = 33;
+    private const int DwmCornerRound = 2;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect
@@ -58,6 +60,13 @@ internal static class Native
     {
         int enabled = 1;
         DwmSetWindowAttribute(window, DwmUseImmersiveDarkMode, ref enabled, sizeof(int));
+    }
+
+    /// <summary>Also adds the thin border and shadow of Windows 11; older versions ignore it.</summary>
+    public static void UseRoundCorners(IntPtr window)
+    {
+        int preference = DwmCornerRound;
+        DwmSetWindowAttribute(window, DwmWindowCornerPreference, ref preference, sizeof(int));
     }
 
     public static void UseDarkScrollBars(IntPtr window) => SetWindowTheme(window, "DarkMode_Explorer", null);

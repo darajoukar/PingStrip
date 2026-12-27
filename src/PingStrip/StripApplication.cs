@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -13,16 +15,19 @@ internal sealed class StripApplication : IDisposable
     private readonly TaskbarStrip _strip;
     private readonly ContextMenuStrip _menu = new();
     private readonly Notifier _notifier = new();
+    private readonly OutageLog _outageLog;
     private AppSettings _settings;
     private List<PingMonitor> _monitors = new();
     private SettingsForm? _settingsForm;
+    private HistoryForm? _historyForm;
     private bool _isPaused;
 
     public StripApplication(string settingsPath)
     {
         _settingsPath = settingsPath;
         _settings = SettingsStore.Load(settingsPath);
-        _strip = new TaskbarStrip(ShowMenu);
+        _outageLog = new OutageLog(Path.Combine(Path.GetDirectoryName(settingsPath)!, "outages.csv"));
+        _strip = new TaskbarStrip(ShowMenu, ShowHistory);
     }
 
     public void Start() => Apply(_settings);
@@ -30,6 +35,10 @@ internal sealed class StripApplication : IDisposable
     public void Dispose()
     {
         StopMonitors();
+        foreach (PingMonitor monitor in _monitors)
+            Interrupt(monitor);
+        _outageLog.Flush();
+        _historyForm?.Dispose();
         _strip.Dispose();
         _menu.Dispose();
         _notifier.Dispose();
@@ -52,26 +61,107 @@ internal sealed class StripApplication : IDisposable
                 previous.Remove(target.Address);
             _monitors.Add(new PingMonitor(target, monitor));
         }
+        foreach (PingMonitor removed in previous.Values)
+            Interrupt(removed);
 
         _strip.Show(_monitors, settings, _isPaused);
+        RefreshHistory();
         if (_isPaused)
             return;
         foreach (PingMonitor monitor in _monitors)
-            monitor.Start(settings, _strip.Redraw, OnOutage);
+            monitor.Start(settings, OnUpdated, OnOutage);
     }
 
     private void TogglePause()
     {
         _isPaused = !_isPaused;
         foreach (PingMonitor monitor in _monitors)
-            monitor.ResetOutage();
+            Interrupt(monitor);
         Apply(_settings);
     }
 
-    private void OnOutage(PingMonitor monitor, OutageChange change)
+    private void OnUpdated()
     {
+        _strip.Redraw();
+        if (_historyForm?.Monitor is PingMonitor monitor)
+            _historyForm.Show(monitor, _settings, _isPaused);
+    }
+
+    /// <summary>Called when an outage is confirmed and again when it ends.</summary>
+    private async void OnOutage(PingMonitor monitor, Outage outage)
+    {
+        bool isStart = outage.EndUtc == null;
+        if (isStart)
+        {
+            outage.RouterReplied = await Router.RepliesAsync(monitor.Target.Address);
+            // Over, or pinging stopped, while the router was being asked.
+            if (monitor.Outages.Current != outage)
+                return;
+        }
+        else
+        {
+            Log(monitor, outage);
+        }
+
         if (_settings.NotifyOutages)
-            _notifier.Add(Strings.DescribeOutage(monitor.Target, change), change.IsStart);
+            _notifier.Add(Strings.DescribeOutage(monitor.Target, outage), isStart);
+    }
+
+    /// <summary>Records an outage whose end will not be seen.</summary>
+    private void Interrupt(PingMonitor monitor)
+    {
+        if (monitor.Outages.Interrupt() is Outage outage)
+            Log(monitor, outage);
+    }
+
+    private void Log(PingMonitor monitor, Outage outage)
+    {
+        if (_settings.LogOutages)
+            _outageLog.Add(monitor.Target, outage, DateTime.UtcNow);
+    }
+
+    private void OpenOutageLog()
+    {
+        _outageLog.Flush();
+        if (!File.Exists(_outageLog.Path))
+        {
+            MessageBox.Show(Strings.NoOutagesLogged, "PingStrip", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo(_outageLog.Path) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Win32Exception exception)
+        {
+            // No program is set for CSV files.
+            MessageBox.Show(_outageLog.Path + Environment.NewLine + exception.Message, "PingStrip", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void ShowHistory(PingMonitor monitor)
+    {
+        if (_historyForm == null)
+        {
+            SettingsTheme.Refresh();
+            _historyForm = new HistoryForm(OpenOutageLog);
+            _historyForm.FormClosed += delegate { _historyForm = null; };
+        }
+        _historyForm.Show(monitor, _settings, _isPaused);
+        _historyForm.Show();
+        _historyForm.Activate();
+    }
+
+    /// <summary>After a settings change the window follows its address, or closes when that is gone.</summary>
+    private void RefreshHistory()
+    {
+        if (_historyForm?.Monitor is not PingMonitor shown)
+            return;
+        PingMonitor? current = _monitors.Find(monitor => monitor.History == shown.History);
+        if (current == null)
+            _historyForm.Close();
+        else
+            _historyForm.Show(current, _settings, _isPaused);
     }
 
     private void StopMonitors()
@@ -86,6 +176,7 @@ internal sealed class StripApplication : IDisposable
         _menu.RightToLeft = Strings.IsPersian ? RightToLeft.Yes : RightToLeft.No;
         _menu.Items.Add(Strings.SettingsMenu, null, delegate { ShowSettings(); });
         _menu.Items.Add(_isPaused ? Strings.Resume : Strings.Pause, null, delegate { TogglePause(); });
+        _menu.Items.Add(Strings.OutageHistory, null, delegate { OpenOutageLog(); });
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(Strings.Exit, null, delegate { Application.Exit(); });
 

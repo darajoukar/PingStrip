@@ -29,6 +29,7 @@ internal sealed class SettingsForm : Form
     private readonly RoundButton _warningColor;
     private readonly RoundButton _failureColor;
     private readonly ToggleSwitch _notifyOutages = new();
+    private readonly ToggleSwitch _logOutages = new();
     private readonly ToggleSwitch _runAtSignIn = new() { Checked = StartupRegistration.IsEnabled };
 
     public SettingsForm(AppSettings settings)
@@ -43,6 +44,7 @@ internal sealed class SettingsForm : Form
         _offset = CreateNumber(settings.Offset, 0, AppSettings.MaxOffset, 10);
         _outageThreshold = CreateNumber(settings.OutageThreshold, AppSettings.MinOutageThreshold, AppSettings.MaxOutageThreshold, 1);
         _notifyOutages.Checked = settings.NotifyOutages;
+        _logOutages.Checked = settings.LogOutages;
         _successColor = CreateColorButton(settings.SuccessColor);
         _warningColor = CreateColorButton(settings.WarningColor);
         _failureColor = CreateColorButton(settings.FailureColor);
@@ -64,7 +66,7 @@ internal sealed class SettingsForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         RightToLeft = Strings.IsPersian ? RightToLeft.Yes : RightToLeft.No;
         RightToLeftLayout = Strings.IsPersian;
-        ClientSize = new Size(640, 560);
+        ClientSize = new Size(640, 606);
         Padding = new Padding(16);
         Controls.Add(CreateLayout());
         foreach (PingTarget target in settings.Targets)
@@ -169,6 +171,7 @@ internal sealed class SettingsForm : Form
     {
         var card = new Card();
         AddRow(card, Strings.NotifyOutages, Strings.NotifyOutagesHint, _notifyOutages);
+        AddRow(card, Strings.LogOutages, null, _logOutages);
         AddRow(card, Strings.OutageThreshold, null, _outageThreshold);
         return card;
     }
@@ -279,6 +282,7 @@ internal sealed class SettingsForm : Form
         FontSize = (int)_fontSize.Value,
         Offset = (int)_offset.Value,
         NotifyOutages = _notifyOutages.Checked,
+        LogOutages = _logOutages.Checked,
         OutageThreshold = (int)_outageThreshold.Value,
         SuccessColor = (string)_successColor.Tag,
         WarningColor = (string)_warningColor.Tag,

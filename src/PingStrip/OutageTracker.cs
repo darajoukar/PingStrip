@@ -1,50 +1,88 @@
 using System;
+using System.Collections.Generic;
 
 namespace PingStrip;
 
-internal sealed class OutageChange
+internal sealed class Outage
 {
-    public OutageChange(bool isStart, TimeSpan duration)
+    public Outage(DateTime startUtc, PingOutcome outcome)
     {
-        IsStart = isStart;
-        Duration = duration;
+        StartUtc = startUtc;
+        Outcome = outcome;
     }
 
-    /// <summary>True when the outage was just confirmed, false when replies came back.</summary>
-    public bool IsStart { get; }
+    /// <summary>When the first failed ping was sent.</summary>
+    public DateTime StartUtc { get; }
 
-    /// <summary>Time since the first failed ping.</summary>
-    public TimeSpan Duration { get; }
+    /// <summary>Null while it lasts, and when pinging stopped before the address was back.</summary>
+    public DateTime? EndUtc { get; set; }
+
+    /// <summary>The result of the first failed ping.</summary>
+    public PingOutcome Outcome { get; }
+
+    /// <summary>Whether the router replied during the outage; null when that is not known.</summary>
+    public bool? RouterReplied { get; set; }
+
+    public TimeSpan GetDuration(DateTime utcNow) => (EndUtc ?? utcNow) - StartUtc;
 }
 
 /// <summary>Turns single results into outages: a number of failures in a row, until the next reply.</summary>
 internal sealed class OutageTracker
 {
-    private int _failures;
-    private DateTime _firstFailure;
-    private bool _isOutage;
+    private const int MaxRecent = 100;
 
-    public OutageChange? Add(bool isSuccess, int threshold, DateTime utcNow)
+    private readonly List<Outage> _recent = new();
+    private int _failures;
+    private Outage? _candidate;
+
+    /// <summary>The outage going on now.</summary>
+    public Outage? Current { get; private set; }
+
+    /// <summary>Ended outages, oldest first.</summary>
+    public IReadOnlyList<Outage> Recent => _recent;
+
+    /// <summary>First reply since the start, the last outage or the last pause.</summary>
+    public DateTime? UpSinceUtc { get; private set; }
+
+    /// <summary>Returns the outage that this result confirmed or ended, if any.</summary>
+    public Outage? Add(PingSample sample, int threshold, DateTime sentUtc)
     {
-        if (isSuccess)
+        if (sample.IsSuccess)
         {
-            OutageChange? end = _isOutage ? new OutageChange(false, utcNow - _firstFailure) : null;
-            Reset();
-            return end;
+            Outage? ended = Current;
+            _failures = 0;
+            Current = _candidate = null;
+            if (ended != null)
+            {
+                ended.EndUtc = sentUtc;
+                UpSinceUtc = null;
+                Remember(ended);
+            }
+            UpSinceUtc ??= sentUtc;
+            return ended;
         }
 
         if (_failures++ == 0)
-            _firstFailure = utcNow;
-        if (_isOutage || _failures < threshold)
+            _candidate = new Outage(sentUtc, sample.Outcome);
+        if (Current != null || _failures < threshold)
             return null;
-
-        _isOutage = true;
-        return new OutageChange(true, utcNow - _firstFailure);
+        return Current = _candidate;
     }
 
-    public void Reset()
+    /// <summary>Forgets the present state, because nobody knows what happens while pinging is stopped. Returns the outage this cut short.</summary>
+    public Outage? Interrupt()
     {
+        Outage? interrupted = Current;
         _failures = 0;
-        _isOutage = false;
+        Current = _candidate = null;
+        UpSinceUtc = null;
+        return interrupted;
+    }
+
+    private void Remember(Outage outage)
+    {
+        _recent.Add(outage);
+        if (_recent.Count > MaxRecent)
+            _recent.RemoveAt(0);
     }
 }

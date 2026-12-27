@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0
+
+**New**
+
+- Hover window with the state of the address, a chart of the last minute, jitter and the last outage
+- Click an address to open a chart of up to one hour. **Copy report** puts a summary for your internet provider on the clipboard.
+- Outage history: start, end, length and kind of every outage in `outages.csv` beside the settings. On by default; open it from the right-click menu.
+- During an outage the router is pinged too, to tell a problem in your own network from one beyond it
+- Support for a taskbar on the left or right side of the screen
+
+**Changed**
+
+- The setting for the number of failed pings now also decides what goes into the outage history
+
 ## 1.1.0
 
 **New**
