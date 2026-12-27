@@ -15,18 +15,21 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
 {
     private const int CheckIntervalMs = 250;
     private const int Gap = 4;
-    // Other taskbar tools (hardware monitors and the like) this close to the tray count as part of it.
-    private const int NeighbourDistance = 16;
     private const int WmRButtonUp = 0x0205;
 
     private readonly Timer _timer = new() { Interval = CheckIntervalMs };
     private readonly HoverPopup _popup = new();
+    private readonly TaskbarButtons _buttons = new();
     private readonly Action _showMenu;
 
     private IReadOnlyList<PingMonitor> _monitors = new List<PingMonitor>();
     private AppSettings _settings = new();
     private StripImage? _image;
-    private (int Version, bool IsLight, int Height, float Scale) _drawn;
+    private (int Version, bool IsLight, int Height, float Scale, Compactness Compactness) _drawn;
+    private IReadOnlyList<int> _widths = new int[0];
+    private float _widthsScale;
+    private Compactness _compactness;
+    private bool _isPaused;
     private int _version;
     private IntPtr _taskbar;
 
@@ -36,10 +39,12 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
         _timer.Tick += delegate { UpdateWindow(); };
     }
 
-    public void Show(IReadOnlyList<PingMonitor> monitors, AppSettings settings)
+    public void Show(IReadOnlyList<PingMonitor> monitors, AppSettings settings, bool isPaused)
     {
         _monitors = monitors;
         _settings = settings;
+        _isPaused = isPaused;
+        _widthsScale = 0;
         Redraw();
         _timer.Start();
     }
@@ -92,16 +97,25 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
         }
 
         bool isLight = IsLightTaskbar();
-        var wanted = (_version, isLight, height, scale);
+        if (_widthsScale != scale)
+        {
+            _widths = StripRenderer.MeasureWidths(_monitors, _settings, scale);
+            _widthsScale = scale;
+        }
+        _buttons.RefreshIfDue(taskbar);
+        int gap = (int)(Gap * scale);
+        int right = StripLayout.FindRightEdge(trayArea.Left, FindNeighbours(taskbar), scale) - gap - (int)(_settings.Offset * scale);
+        _compactness = StripLayout.Choose(_widths, right - Math.Max(bar.Left, _buttons.Right + gap), _compactness, scale);
+
+        var wanted = (_version, isLight, height, scale, _compactness);
         if (_image == null || wanted != _drawn)
         {
             _image?.Dispose();
-            _image = StripRenderer.Render(_monitors, _settings, isLight, height, scale);
+            _image = StripRenderer.Render(_monitors, _settings, isLight, height, scale, _compactness, _isPaused);
             if (Native.SetLayeredBitmap(Handle, _image.Bitmap))
                 _drawn = wanted;
         }
 
-        int right = FindRightEdge(taskbar, trayArea.Left, scale) - (int)((Gap + _settings.Offset) * scale);
         int left = Math.Max(bar.Left, right - _image.Bitmap.Width);
         Native.SetWindowPos(Handle, IntPtr.Zero, left - bar.Left, 0, _image.Bitmap.Width, height, Native.SwpNoActivate);
         UpdatePopup(_image, left, bar, isLight);
@@ -148,7 +162,7 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
                 cell.Offset(left, bar.Top);
                 if (cell.Contains(cursor))
                 {
-                    _popup.ShowNear(cell, Strings.Describe(_monitors[i]), isLight);
+                    _popup.ShowNear(cell, Strings.Describe(_monitors[i], _isPaused), isLight);
                     return;
                 }
             }
@@ -156,27 +170,22 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
         _popup.Hide();
     }
 
-    /// <summary>Left edge of the tray, or of the foreign taskbar windows lined up directly beside it.</summary>
-    private int FindRightEdge(IntPtr taskbar, int trayLeft, float scale)
+    /// <summary>Windows of other taskbar tools, such as hardware monitors, and the widgets button.</summary>
+    private List<Rectangle> FindNeighbours(IntPtr taskbar)
     {
         Native.GetWindowThreadProcessId(taskbar, out uint explorer);
-        var neighbours = new List<Native.Rect>();
+        var neighbours = new List<Rectangle>();
+        if (_buttons.Widgets is Rectangle widgets)
+            neighbours.Add(widgets);
+
         IntPtr child = IntPtr.Zero;
         while ((child = Native.FindWindowEx(taskbar, child, null, null)) != IntPtr.Zero)
         {
             Native.GetWindowThreadProcessId(child, out uint process);
             if (process != explorer && child != Handle && Native.IsWindowVisible(child) && Native.GetWindowRect(child, out Native.Rect area))
-                neighbours.Add(area);
+                neighbours.Add(Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom));
         }
-
-        neighbours.Sort((a, b) => b.Right.CompareTo(a.Right));
-        int edge = trayLeft;
-        foreach (Native.Rect area in neighbours)
-        {
-            if (area.Left < edge && Math.Abs(edge - area.Right) <= NeighbourDistance * scale)
-                edge = area.Left;
-        }
-        return edge;
+        return neighbours;
     }
 
     internal static bool IsLightTaskbar() =>

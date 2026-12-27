@@ -9,6 +9,8 @@ internal static class Strings
     public static bool IsPersian { get; private set; }
 
     public static string SettingsMenu => Pick("Settings...", "تنظیمات...");
+    public static string Pause => Pick("Pause pinging", "توقف پینگ");
+    public static string Resume => Pick("Resume pinging", "ادامهٔ پینگ");
     public static string Exit => Pick("Exit", "خروج");
     public static string SettingsTitle => Pick("PingStrip settings", "تنظیمات PingStrip");
     public static string Preview => Pick("Preview", "پیش‌نمایش");
@@ -29,6 +31,9 @@ internal static class Strings
     public static string FontSize => Pick("Font size", "اندازهٔ فونت");
     public static string Offset => Pick("Distance from the tray (px)", "فاصله از کنار ساعت (پیکسل)");
     public static string OffsetHint => Pick("Moves the strip to the left", "نوار را به چپ می‌برد");
+    public static string NotifyOutages => Pick("Outage notifications", "اعلان قطع و وصل");
+    public static string NotifyOutagesHint => Pick("When an address stops or starts replying", "وقتی آدرسی قطع یا دوباره وصل شود");
+    public static string OutageThreshold => Pick("Failed pings before notifying", "تعداد پینگ ناموفق تا اعلان");
     public static string Language => Pick("Language", "زبان");
     public static string SuccessColor => Pick("Reply", "پاسخ موفق");
     public static string WarningColor => Pick("Slow reply", "پاسخ کند");
@@ -48,10 +53,12 @@ internal static class Strings
         IsPersian = language == UiLanguage.Persian
             || (language == UiLanguage.Auto && CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa");
 
-    public static string Describe(PingMonitor monitor)
+    public static string Describe(PingMonitor monitor, bool isPaused)
     {
         PingTarget target = monitor.Target;
         string title = target.Label.Length > 0 ? target.Label + " - " + target.Address : target.Address;
+        if (isPaused)
+            title += Environment.NewLine + Pick("Paused", "متوقف شده");
         PingStatistics statistics = monitor.History.GetStatistics();
         if (statistics.Count == 0)
             return title;
@@ -64,6 +71,23 @@ internal static class Strings
             Pick("Average: ", "میانگین: ") + Milliseconds(statistics.Average),
             Pick("Maximum: ", "بیشترین: ") + Milliseconds(statistics.Maximum),
             Pick("Lost: ", "ازدست‌رفته: ") + loss + Pick("%", " درصد"));
+    }
+
+    public static string DescribeOutage(PingTarget target, OutageChange change)
+    {
+        string name = target.Label.Length > 0 ? target.Label + " (" + target.Address + ")" : target.Address;
+        return change.IsStart
+            ? Pick($"{name} is not replying", $"آدرس {name} پاسخ نمی‌دهد")
+            : Pick($"{name} is back after {FormatDuration(change.Duration)}", $"آدرس {name} بعد از {FormatDuration(change.Duration)} وصل شد");
+    }
+
+    public static string FormatDuration(TimeSpan duration)
+    {
+        if (duration.TotalMinutes < 1)
+            return (int)duration.TotalSeconds + Pick(" s", " ثانیه");
+        if (duration.TotalHours < 1)
+            return Pick($"{duration.Minutes} min {duration.Seconds} s", $"{duration.Minutes} دقیقه و {duration.Seconds} ثانیه");
+        return Pick($"{(int)duration.TotalHours} h {duration.Minutes} min", $"{(int)duration.TotalHours} ساعت و {duration.Minutes} دقیقه");
     }
 
     private static string Milliseconds(long? value) =>

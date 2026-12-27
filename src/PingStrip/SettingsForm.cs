@@ -9,6 +9,7 @@ namespace PingStrip;
 internal sealed class SettingsForm : Form
 {
     private readonly StripPreview _preview = new() { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 14) };
+    private readonly NumericUpDown _outageThreshold;
     private readonly Card _targetCard = new();
     private readonly List<TargetRow> _targetRows = new();
     private readonly RoundButton _addTarget = new() { Text = Strings.AddTarget, Width = 150, Margin = new Padding(0, 0, 0, 8) };
@@ -23,10 +24,11 @@ internal sealed class SettingsForm : Form
     private readonly NumericUpDown _barOpacity;
     private readonly NumericUpDown _fontSize;
     private readonly NumericUpDown _offset;
-    private readonly ComboBox _language = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.System, Width = 130 };
+    private readonly ThemedComboBox _language = new();
     private readonly RoundButton _successColor;
     private readonly RoundButton _warningColor;
     private readonly RoundButton _failureColor;
+    private readonly ToggleSwitch _notifyOutages = new();
     private readonly ToggleSwitch _runAtSignIn = new() { Checked = StartupRegistration.IsEnabled };
 
     public SettingsForm(AppSettings settings)
@@ -39,6 +41,8 @@ internal sealed class SettingsForm : Form
         _barOpacity = CreateNumber(settings.BarOpacityPercent, AppSettings.MinBarOpacity, AppSettings.MaxBarOpacity, 5);
         _fontSize = CreateNumber(settings.FontSize, AppSettings.MinFontSize, AppSettings.MaxFontSize, 1);
         _offset = CreateNumber(settings.Offset, 0, AppSettings.MaxOffset, 10);
+        _outageThreshold = CreateNumber(settings.OutageThreshold, AppSettings.MinOutageThreshold, AppSettings.MaxOutageThreshold, 1);
+        _notifyOutages.Checked = settings.NotifyOutages;
         _successColor = CreateColorButton(settings.SuccessColor);
         _warningColor = CreateColorButton(settings.WarningColor);
         _failureColor = CreateColorButton(settings.FailureColor);
@@ -74,6 +78,25 @@ internal sealed class SettingsForm : Form
 
     public bool RunAtSignIn => _runAtSignIn.Checked;
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (SettingsTheme.IsDark)
+            Native.UseDarkTitleBar(Handle);
+    }
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        // At high scaling the window can be taller than a small screen; its pages scroll.
+        Rectangle screen = Screen.FromControl(this).WorkingArea;
+        if (Height > screen.Height)
+        {
+            Height = screen.Height;
+            CenterToScreen();
+        }
+    }
+
     private Control CreateLayout()
     {
         var root = new TableLayoutPanel { ColumnCount = 2, RowCount = 4, Dock = DockStyle.Fill };
@@ -97,7 +120,7 @@ internal sealed class SettingsForm : Form
         var pages = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         AddPage(pages, _targetsPage, _targetCard, _addTarget);
         AddPage(pages, _appearancePage, CreateBarCard(), CreateColorCard());
-        AddPage(pages, _generalPage, CreatePingCard(), CreateWindowsCard());
+        AddPage(pages, _generalPage, CreatePingCard(), CreateNotificationCard(), CreateWindowsCard());
         root.Controls.Add(pages, 1, 2);
 
         Control footer = CreateFooter();
@@ -142,6 +165,14 @@ internal sealed class SettingsForm : Form
         return card;
     }
 
+    private Card CreateNotificationCard()
+    {
+        var card = new Card();
+        AddRow(card, Strings.NotifyOutages, Strings.NotifyOutagesHint, _notifyOutages);
+        AddRow(card, Strings.OutageThreshold, null, _outageThreshold);
+        return card;
+    }
+
     private Card CreateWindowsCard()
     {
         var card = new Card();
@@ -175,6 +206,8 @@ internal sealed class SettingsForm : Form
         content.Controls.AddRange(sections);
         var page = new Panel { AutoScroll = true, Dock = DockStyle.Fill, Visible = button.Checked };
         page.Controls.Add(content);
+        if (SettingsTheme.IsDark)
+            page.HandleCreated += delegate { Native.UseDarkScrollBars(page.Handle); };
         button.CheckedChanged += delegate { page.Visible = button.Checked; };
         pages.Controls.Add(page);
     }
@@ -182,8 +215,8 @@ internal sealed class SettingsForm : Form
     private static void AddRow(Card card, string title, string? hint, Control control)
     {
         control.AccessibleName = title;
-        if (control is NumericUpDown)
-            control = new InputFrame(control, 100);
+        if (control is NumericUpDown or ComboBox)
+            control = new InputFrame(control, control is ComboBox ? 130 : 100);
         control.Anchor = AnchorStyles.None;
         control.Margin = Padding.Empty;
 
@@ -245,6 +278,8 @@ internal sealed class SettingsForm : Form
         BarOpacityPercent = (int)_barOpacity.Value,
         FontSize = (int)_fontSize.Value,
         Offset = (int)_offset.Value,
+        NotifyOutages = _notifyOutages.Checked,
+        OutageThreshold = (int)_outageThreshold.Value,
         SuccessColor = (string)_successColor.Tag,
         WarningColor = (string)_warningColor.Tag,
         FailureColor = (string)_failureColor.Tag

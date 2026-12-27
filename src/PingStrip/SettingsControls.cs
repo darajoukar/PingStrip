@@ -3,20 +3,31 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace PingStrip;
 
 /// <summary>Colors and shapes that give the settings window its Windows 11 look.</summary>
 internal static class SettingsTheme
 {
-    public static readonly Color Window = Color.FromArgb(243, 243, 243);
-    public static readonly Color Card = Color.White;
-    public static readonly Color Border = Color.FromArgb(225, 225, 225);
-    public static readonly Color Text = Color.FromArgb(27, 27, 27);
-    public static readonly Color SubtleText = Color.FromArgb(96, 96, 96);
-    public static readonly Color Accent = Color.FromArgb(0, 95, 184);
-    public static readonly Color Hover = Color.FromArgb(234, 234, 234);
-    public static readonly Color Error = Color.FromArgb(180, 30, 20);
+    /// <summary>Follows the Windows setting for apps, read when the settings window opens.</summary>
+    public static bool IsDark { get; private set; }
+
+    public static Color Window => Pick(Color.FromArgb(243, 243, 243), Color.FromArgb(32, 32, 32));
+    public static Color Card => Pick(Color.White, Color.FromArgb(43, 43, 43));
+    public static Color Line => Pick(Color.FromArgb(225, 225, 225), Color.FromArgb(58, 58, 58));
+    public static Color ControlBorder => Pick(Color.FromArgb(200, 200, 200), Color.FromArgb(90, 90, 90));
+    public static Color Text => Pick(Color.FromArgb(27, 27, 27), Color.FromArgb(240, 240, 240));
+    public static Color SubtleText => Pick(Color.FromArgb(96, 96, 96), Color.FromArgb(170, 170, 170));
+    public static Color DisabledText => Pick(Color.FromArgb(160, 160, 160), Color.FromArgb(110, 110, 110));
+    public static Color Accent => Pick(Color.FromArgb(0, 95, 184), Color.FromArgb(96, 205, 255));
+    public static Color AccentText => Pick(Color.White, Color.Black);
+    public static Color Hover => Pick(Color.FromArgb(234, 234, 234), Color.FromArgb(56, 56, 56));
+    public static Color Knob => Pick(Color.FromArgb(95, 95, 95), Color.FromArgb(200, 200, 200));
+    public static Color Error => Pick(Color.FromArgb(180, 30, 20), Color.FromArgb(255, 153, 145));
+
+    public static void Refresh() =>
+        IsDark = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
 
     public static void FillRounded(Graphics graphics, RectangleF area, float radius, Color fill, Color? border)
     {
@@ -37,7 +48,11 @@ internal static class SettingsTheme
         }
     }
 
-    public static float Scale(Control control) => control.DeviceDpi / 96f;
+    /// <summary>Asks Windows, because Control.DeviceDpi is always 96 without an application configuration file.</summary>
+    public static float Scale(Control control) =>
+        (control.IsHandleCreated ? Native.GetDpiForWindow(control.Handle) : Native.GetDpiForSystem()) / 96f;
+
+    private static Color Pick(Color light, Color dark) => IsDark ? dark : light;
 }
 
 /// <summary>White rounded box; each child is a row, with a line between rows.</summary>
@@ -57,8 +72,8 @@ internal sealed class Card : TableLayoutPanel
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        SettingsTheme.FillRounded(e.Graphics, new RectangleF(0, 0, Width - 1, Height - 1), 7 * SettingsTheme.Scale(this), SettingsTheme.Card, SettingsTheme.Border);
-        using var pen = new Pen(SettingsTheme.Border);
+        SettingsTheme.FillRounded(e.Graphics, new RectangleF(0, 0, Width - 1, Height - 1), 7 * SettingsTheme.Scale(this), SettingsTheme.Card, SettingsTheme.Line);
+        using var pen = new Pen(SettingsTheme.Line);
         for (int i = 1; i < Controls.Count; i++)
             e.Graphics.DrawLine(pen, 1, Controls[i].Top - 1, Width - 2, Controls[i].Top - 1);
     }
@@ -100,9 +115,12 @@ internal sealed class RoundButton : Button
             : Fill;
         if (Enabled && _isHovered && Fill == SettingsTheme.Card)
             fill = SettingsTheme.Hover;
-        Color border = Focused && ShowFocusCues ? SettingsTheme.Accent : Fill == SettingsTheme.Card ? Color.FromArgb(200, 200, 200) : Fill;
+        Color border = Focused && ShowFocusCues ? SettingsTheme.Accent : Fill == SettingsTheme.Card ? SettingsTheme.ControlBorder : Fill;
         SettingsTheme.FillRounded(e.Graphics, new RectangleF(0.5f, 0.5f, Width - 2, Height - 2), 5 * SettingsTheme.Scale(this), fill, border);
-        Color text = !Enabled ? Color.Gray : Fill.GetBrightness() < 0.55f ? Color.White : SettingsTheme.Text;
+        Color text = !Enabled ? SettingsTheme.DisabledText
+            : Fill == SettingsTheme.Card ? SettingsTheme.Text
+            : Fill == SettingsTheme.Accent ? SettingsTheme.AccentText
+            : Fill.GetBrightness() < 0.55f ? Color.White : Color.Black;
         if (IsCross)
         {
             float arm = 4 * SettingsTheme.Scale(this);
@@ -161,12 +179,12 @@ internal sealed class ToggleSwitch : CheckBox
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(Parent.BackColor);
-        Color outline = Checked || (Focused && ShowFocusCues) ? SettingsTheme.Accent : Color.FromArgb(130, 130, 130);
+        Color outline = Checked || (Focused && ShowFocusCues) ? SettingsTheme.Accent : SettingsTheme.Knob;
         var track = new RectangleF(0.5f, 0.5f, Width - 2, Height - 2);
         SettingsTheme.FillRounded(e.Graphics, track, track.Height / 2, Checked ? SettingsTheme.Accent : SettingsTheme.Card, outline);
         float size = track.Height * 0.6f;
         float inset = (track.Height - size) / 2;
-        using var brush = new SolidBrush(Checked ? Color.White : Color.FromArgb(95, 95, 95));
+        using var brush = new SolidBrush(Checked ? SettingsTheme.AccentText : SettingsTheme.Knob);
         e.Graphics.FillEllipse(brush, Checked ? track.Right - inset - size : track.Left + inset, track.Top + inset, size, size);
     }
 }
@@ -184,21 +202,75 @@ internal sealed class InputFrame : Panel
         Margin = Padding.Empty;
         ResizeRedraw = true;
         Size = new Size(width, 28);
+        input.BackColor = SettingsTheme.Card;
+        input.ForeColor = SettingsTheme.Text;
         Controls.Add(input);
+        if (input is NumericUpDown)
+            input.Controls[0].Paint += PaintArrows;
         input.Enter += delegate { Invalidate(); };
         input.Leave += delegate { Invalidate(); };
+    }
+
+    // Windows draws these buttons light in every theme, so this paints over them.
+    private static void PaintArrows(object sender, PaintEventArgs e)
+    {
+        var buttons = (Control)sender;
+        float scale = SettingsTheme.Scale(buttons);
+        float x = buttons.Width / 2f, middle = buttons.Height / 2f;
+        e.Graphics.Clear(SettingsTheme.Card);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var pen = new Pen(SettingsTheme.SubtleText, 1.3f * scale);
+        foreach (int direction in new[] { -1, 1 })
+        {
+            float tip = middle + direction * 6.5f * scale, foot = tip - direction * 3 * scale;
+            e.Graphics.DrawLines(pen, new[] { new PointF(x - 3 * scale, foot), new PointF(x, tip), new PointF(x + 3 * scale, foot) });
+        }
     }
 
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
         int inset = (int)(7 * SettingsTheme.Scale(this));
-        _input.SetBounds(inset, (Height - _input.Height) / 2, Width - 2 * inset, _input.Height);
+        // A number box keeps its text at the top of its own area.
+        int drop = _input is NumericUpDown ? (int)(2 * SettingsTheme.Scale(this)) : 0;
+        _input.SetBounds(inset, (Height - _input.Height) / 2 + drop, Width - 2 * inset, _input.Height);
     }
 
     protected override void OnPaint(PaintEventArgs e) =>
         SettingsTheme.FillRounded(e.Graphics, new RectangleF(0.5f, 0.5f, Width - 2, Height - 2), 4 * SettingsTheme.Scale(this),
-            SettingsTheme.Card, _input.ContainsFocus ? SettingsTheme.Accent : Color.FromArgb(200, 200, 200));
+            SettingsTheme.Card, _input.ContainsFocus ? SettingsTheme.Accent : SettingsTheme.ControlBorder);
+}
+
+/// <summary>Drop-down list that is painted here, because Windows and WinForms draw it light in every theme.</summary>
+internal sealed class ThemedComboBox : ComboBox
+{
+    private const int WmPaint = 0x000F;
+
+    public ThemedComboBox()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList;
+        FlatStyle = FlatStyle.Flat;
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (m.Msg != WmPaint)
+            return;
+
+        float scale = SettingsTheme.Scale(this);
+        bool isRtl = RightToLeft == RightToLeft.Yes;
+        int arrowArea = (int)(18 * scale);
+        using Graphics graphics = Graphics.FromHwnd(Handle);
+        graphics.Clear(SettingsTheme.Card);
+        TextRenderer.DrawText(graphics, Text, Font, new Rectangle(isRtl ? arrowArea : 0, 0, Width - arrowArea, Height), SettingsTheme.Text,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
+            | (isRtl ? TextFormatFlags.RightToLeft | TextFormatFlags.Right : TextFormatFlags.Left));
+        float x = isRtl ? arrowArea / 2f : Width - arrowArea / 2f, y = Height / 2f;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var pen = new Pen(SettingsTheme.SubtleText, 1.3f * scale);
+        graphics.DrawLines(pen, new[] { new PointF(x - 4 * scale, y - 2 * scale), new PointF(x, y + 2 * scale), new PointF(x + 4 * scale, y - 2 * scale) });
+    }
 }
 
 /// <summary>One address with its label and a remove button.</summary>
@@ -303,7 +375,7 @@ internal sealed class StripPreview : Control
         float scale = SettingsTheme.Scale(this);
         e.Graphics.Clear(Parent.BackColor);
         SettingsTheme.FillRounded(e.Graphics, new RectangleF(0, 0, Width - 1, Height - 1), 7 * scale,
-            isLight ? Color.FromArgb(226, 232, 241) : Color.FromArgb(32, 34, 40), SettingsTheme.Border);
+            isLight ? Color.FromArgb(226, 232, 241) : Color.FromArgb(32, 34, 40), SettingsTheme.Line);
         if (_monitors.Count == 0)
             return;
 
