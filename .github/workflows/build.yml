@@ -30,7 +30,7 @@ jobs:
           New-Item -ItemType Directory artifacts | Out-Null
           Compress-Archive src/PingStrip/bin/Release/net48/PingStrip.exe, LICENSE artifacts/PingStrip.zip
           $hash = (Get-FileHash artifacts/PingStrip.zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  PingStrip.zip" | Out-File artifacts/PingStrip.zip.sha256 -Encoding ascii
+          "$hash  PingStrip.zip`n" | Out-File artifacts/PingStrip.zip.sha256 -Encoding ascii -NoNewline
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
