@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0
+
+**New**
+
+- Icon buttons in the hover window and the large chart: pause or resume pinging, outage history and settings
+
+**Improved**
+
+- The hover window stays open while the mouse is over it
+
+**Fixed**
+
+- The hover window no longer reappears over the menu or the large chart after a click on the strip
+
 ## 1.2.0
 
 **New**

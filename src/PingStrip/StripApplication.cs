@@ -12,6 +12,7 @@ namespace PingStrip;
 internal sealed class StripApplication : IDisposable
 {
     private readonly string _settingsPath;
+    private readonly MonitorActions _actions;
     private readonly TaskbarStrip _strip;
     private readonly ContextMenuStrip _menu = new();
     private readonly Notifier _notifier = new();
@@ -27,7 +28,8 @@ internal sealed class StripApplication : IDisposable
         _settingsPath = settingsPath;
         _settings = SettingsStore.Load(settingsPath);
         _outageLog = new OutageLog(Path.Combine(Path.GetDirectoryName(settingsPath)!, "outages.csv"));
-        _strip = new TaskbarStrip(ShowMenu, ShowHistory);
+        _actions = new MonitorActions(ShowSettings, TogglePause, OpenOutageLog);
+        _strip = new TaskbarStrip(ShowMenu, ShowHistory, _actions);
     }
 
     public void Start() => Apply(_settings);
@@ -144,7 +146,7 @@ internal sealed class StripApplication : IDisposable
         if (_historyForm == null)
         {
             SettingsTheme.Refresh();
-            _historyForm = new HistoryForm(OpenOutageLog);
+            _historyForm = new HistoryForm(_actions);
             _historyForm.FormClosed += delegate { _historyForm = null; };
         }
         _historyForm.Show(monitor, _settings, _isPaused);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -15,11 +16,14 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
 {
     private const int CheckIntervalMs = 250;
     private const int Gap = 4;
+    // Time to move the mouse from the strip to the hover window.
+    private const int PopupGraceMs = 500;
     private const int WmLButtonUp = 0x0202;
     private const int WmRButtonUp = 0x0205;
 
     private readonly Timer _timer = new() { Interval = CheckIntervalMs };
-    private readonly HoverPopup _popup = new();
+    private readonly HoverPopup _popup;
+    private readonly Stopwatch _sinceHover = new();
     private readonly TaskbarButtons _buttons = new();
     private readonly Action _showMenu;
     private readonly Action<PingMonitor> _showHistory;
@@ -32,11 +36,14 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
     private (int Thickness, float Scale, bool IsVertical) _measured;
     private Compactness _compactness;
     private bool _isPaused;
+    private int _popupIndex;
+    private bool _wasClicked;
     private int _version;
     private IntPtr _taskbar;
 
-    public TaskbarStrip(Action showMenu, Action<PingMonitor> showHistory)
+    public TaskbarStrip(Action showMenu, Action<PingMonitor> showHistory, MonitorActions actions)
     {
+        _popup = new HoverPopup(actions);
         _showMenu = showMenu;
         _showHistory = showHistory;
         _timer.Tick += delegate { UpdateWindow(); };
@@ -70,7 +77,7 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
     {
         if (m.Msg == WmRButtonUp)
         {
-            _popup.Hide();
+            HideAfterClick();
             _showMenu();
             return;
         }
@@ -80,7 +87,7 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
             int index = FindCell(_image, new Point((short)position, (short)(position >> 16)));
             if (index >= 0)
             {
-                _popup.Hide();
+                HideAfterClick();
                 _showHistory(_monitors[index]);
             }
             return;
@@ -178,13 +185,36 @@ internal sealed class TaskbarStrip : NativeWindow, IDisposable
             : -1;
         if (index < 0)
         {
-            _popup.Hide();
-            return;
+            _wasClicked = false;
+            bool isOverPopup = _popup.Visible && _popup.Bounds.Contains(cursor);
+            if (isOverPopup)
+                _sinceHover.Restart();
+            // The addresses may have changed while the window was open.
+            if (!_popup.Visible || _sinceHover.ElapsedMilliseconds > PopupGraceMs || _popupIndex >= image.Cells.Count)
+            {
+                _popup.Hide();
+                return;
+            }
+            index = _popupIndex;
+        }
+        else
+        {
+            if (_wasClicked)
+                return;
+            _popupIndex = index;
+            _sinceHover.Restart();
         }
 
         Rectangle cell = image.Cells[index];
         cell.Offset(origin);
         _popup.ShowNear(cell, isVertical, _monitors[index], _settings, _isPaused, isLight, _version);
+    }
+
+    /// <summary>Keeps the hover window from covering what the click opened, until the mouse leaves the strip.</summary>
+    private void HideAfterClick()
+    {
+        _wasClicked = true;
+        _popup.Hide();
     }
 
     private static int FindCell(StripImage image, Point point)

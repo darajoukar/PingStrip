@@ -37,7 +37,7 @@
 - **Chart behind the number:** one bar per ping, newest on the right; a failed ping is a full-height red bar
 - **Three colors:** reply, slow reply (from 300 ms, adjustable) and failure, all of which you can change
 - **Outage notifications:** optional; tells you when an address stops replying, and for how long it was gone
-- **Hover window:** state, a chart of the last minute, minimum, average, maximum, jitter and loss
+- **Hover window:** state, a chart of the last minute, minimum, average, maximum, jitter and loss, with buttons to pause and to open the outage history and settings
 - **One-hour chart:** click an address to open it, and copy a report for your internet provider
 - **Outage history:** every outage in a CSV file, with a hint whether the problem is in your own network or beyond the router
 - **Fits in:** follows the light or dark taskbar at any side of the screen, moves aside for the system tray, and shrinks when the taskbar gets crowded
