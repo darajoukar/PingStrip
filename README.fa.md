@@ -22,7 +22,7 @@
   ·
   <a href="https://github.com/darajoukar/PingStrip/releases/latest">آخرین نسخه</a>
   ·
-  <a href="CHANGELOG.md">فهرست تغییرات</a>
+  <a href="CHANGELOG.fa.md">فهرست تغییرات</a>
   ·
   <a href="https://github.com/darajoukar/PingStrip/issues/new/choose">گزارش مشکل</a>
   ·
