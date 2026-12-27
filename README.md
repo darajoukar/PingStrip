@@ -5,33 +5,30 @@
 <p align="center">Live ping times on the Windows 11 taskbar, with a small chart of the latest results behind each number.</p>
 
 <p align="center">
-  <a href="README.md"><img src="docs/lang-en-on.svg" alt="English (current)"></a>
-  <a href="README.fa.md"><img src="docs/lang-fa-off.svg" alt="فارسی"></a>
-</p>
-
-<p align="center">
   <a href="https://github.com/darajoukar/PingStrip/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/darajoukar/PingStrip?label=release&color=2ea44f"></a>
   <a href="https://github.com/darajoukar/PingStrip/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/darajoukar/PingStrip/total?label=downloads&color=0078D4"></a>
   <a href="https://github.com/darajoukar/PingStrip/actions/workflows/build.yml"><img alt="Build" src="https://github.com/darajoukar/PingStrip/actions/workflows/build.yml/badge.svg"></a>
-  <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.exe"><b>Download PingStrip.exe</b></a>
-  ·
-  <a href="https://github.com/darajoukar/PingStrip/releases/latest">Latest release</a>
-  ·
-  <a href="CHANGELOG.md">Changelog</a>
-  ·
-  <a href="https://github.com/darajoukar/PingStrip/issues/new/choose">Report a problem</a>
-  ·
-  <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/download-dark.svg"><img src="docs/ui/download-light.svg" alt="Download"></picture></a>
+  <a href="https://github.com/darajoukar/PingStrip/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/releases-dark.svg"><img src="docs/ui/releases-light.svg" alt="Releases"></picture></a>
+  <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/changelog-dark.svg"><img src="docs/ui/changelog-light.svg" alt="Changelog"></picture></a>
+  <a href="https://github.com/darajoukar/PingStrip/issues/new/choose"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/report-dark.svg"><img src="docs/ui/report-light.svg" alt="Report a problem"></picture></a>
+  <a href="CONTRIBUTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/contributing-dark.svg"><img src="docs/ui/contributing-light.svg" alt="Contributing"></picture></a>
+  <a href="README.fa.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/to-fa-dark.svg"><img src="docs/ui/to-fa-light.svg" alt="فارسی"></picture></a>
+</p>
+
+<p align="center">
+  <a name="chip-windows"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/chip-windows-dark.svg"><img src="docs/ui/chip-windows-light.svg" alt="Windows 11"></picture></a>
+  <a name="chip-csharp"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/chip-csharp-dark.svg"><img src="docs/ui/chip-csharp-light.svg" alt="C#"></picture></a>
+  <a name="chip-dotnet"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/chip-dotnet-dark.svg"><img src="docs/ui/chip-dotnet-light.svg" alt=".NET Framework"></picture></a>
+  <a name="chip-single"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/chip-single-dark.svg"><img src="docs/ui/chip-single-light.svg" alt="Single file"></picture></a>
 </p>
 
 <p align="center"><img src="docs/strip.png" alt="The strip on a light and a dark taskbar"></p>
 
-## Features
+## <a name="icon-features" id="features"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/icon-features-dark.svg"><img src="docs/ui/icon-features-light.svg" alt=""></picture></a> Features
 
 - **Several addresses side by side:** up to 10 IP addresses or host names, each with an optional label
 - **Chart behind the number:** one bar per ping, newest on the right; a failed ping is a full-height red bar
@@ -46,9 +43,11 @@
 
 ![Hover window](docs/hover.png)
 
-## Install
+## <a name="icon-install" id="install"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/icon-install-dark.svg"><img src="docs/ui/icon-install-light.svg" alt=""></picture></a> Install
 
-1. Download [`PingStrip.exe`](https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.exe). The [latest release](https://github.com/darajoukar/PingStrip/releases/latest) also has it as a zip file.
+<a href="https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/download-dark.svg"><img src="docs/ui/download-light.svg" alt="Download"></picture></a>
+
+1. Download `PingStrip.exe`. The latest release also has it as a zip file.
 2. Move it to a folder where it can stay, and run it. It starts by pinging `8.8.8.8`.
 3. Right-click the strip and choose **Settings** to change the addresses or to start it with Windows. The same menu pauses pinging.
 
@@ -62,7 +61,7 @@ Get-FileHash PingStrip.exe
 
 **Uninstall:** turn off **Start with Windows** in settings, choose **Exit** from the right-click menu, then delete `PingStrip.exe` and the folder `%APPDATA%\PingStrip`.
 
-## What the codes mean
+## <a name="icon-codes" id="what-the-codes-mean"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/icon-codes-dark.svg"><img src="docs/ui/icon-codes-light.svg" alt=""></picture></a> What the codes mean
 
 | Text | Meaning |
 |---|---|
@@ -72,27 +71,33 @@ Get-FileHash PingStrip.exe
 | `DNS` | The host name could not be resolved |
 | `ERR` | Any other error |
 
-## Settings
+## <a name="icon-settings" id="settings"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/icon-settings-dark.svg"><img src="docs/ui/icon-settings-light.svg" alt=""></picture></a> Settings
 
 ![Settings window](docs/settings.png)
 
 Settings are stored in `%APPDATA%\PingStrip\settings.xml`, and outages in `outages.csv` in the same folder. The one-hour chart is kept in memory only.
 
-## Compatibility
+## <a name="icon-compatibility" id="compatibility"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/icon-compatibility-dark.svg"><img src="docs/ui/icon-compatibility-light.svg" alt=""></picture></a> Compatibility
 
 | Windows | Status |
 |---|---|
 | 11 | Supported |
-| 10, 8.1, 7 | Untested; [testers and developers wanted](CONTRIBUTING.md#help-wanted-other-windows-versions) |
+| 10, 8.1, 7 | Untested; testers and developers wanted |
+
+<a href="CONTRIBUTING.md#help-wanted-other-windows-versions"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/testers-dark.svg"><img src="docs/ui/testers-light.svg" alt="Help with other versions"></picture></a>
 
 Windows 11 has no official way to add something to the taskbar. PingStrip places its own window there, so a Windows update may break it until it is adapted.
 
 The strip appears on the primary display only. It hides its labels and shortens its chart to make room for taskbar buttons, but with very many open windows it can still cover some.
 
-## Privacy
+## <a name="icon-privacy" id="privacy"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/icon-privacy-dark.svg"><img src="docs/ui/icon-privacy-light.svg" alt=""></picture></a> Privacy
 
 PingStrip sends pings to the addresses you enter, and DNS lookups for host names. When an address stops replying, it also pings your router. It contacts GitHub only when you check for or install an update, or when you turn on the check at program start. It sends nothing else and collects nothing.
 
-## Contributing
+## <a name="icon-contributing" id="contributing"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/icon-contributing-dark.svg"><img src="docs/ui/icon-contributing-light.svg" alt=""></picture></a> Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under the [MIT License](LICENSE).
+Bug reports, compatibility reports and pull requests are welcome.
+
+<a href="CONTRIBUTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/contributing-dark.svg"><img src="docs/ui/contributing-light.svg" alt="Contributing"></picture></a>
+<a href="SECURITY.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/security-dark.svg"><img src="docs/ui/security-light.svg" alt="Security policy"></picture></a>
+<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ui/license-dark.svg"><img src="docs/ui/license-light.svg" alt="MIT License"></picture></a>
