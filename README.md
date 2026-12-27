@@ -1,14 +1,35 @@
-# PingStrip
+<p align="center"><img src="docs/icon.png" width="96" alt=""></p>
 
-Live ping times on the Windows 11 taskbar, with a small chart of the latest results behind each number.
+<h1 align="center">PingStrip</h1>
 
-[![Build](https://github.com/darajoukar/PingStrip/actions/workflows/build.yml/badge.svg)](https://github.com/darajoukar/PingStrip/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/darajoukar/PingStrip)](https://github.com/darajoukar/PingStrip/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center">Live ping times on the Windows 11 taskbar, with a small chart of the latest results behind each number.</p>
 
-[فارسی](README.fa.md)
+<p align="center">
+  <a href="README.md"><img src="docs/lang-en-on.svg" alt="English (current)"></a>
+  <a href="README.fa.md"><img src="docs/lang-fa-off.svg" alt="فارسی"></a>
+</p>
 
-![The strip on a light and a dark taskbar](docs/strip.png)
+<p align="center">
+  <a href="https://github.com/darajoukar/PingStrip/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/darajoukar/PingStrip?label=release&color=2ea44f"></a>
+  <a href="https://github.com/darajoukar/PingStrip/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/darajoukar/PingStrip/total?label=downloads&color=0078D4"></a>
+  <a href="https://github.com/darajoukar/PingStrip/actions/workflows/build.yml"><img alt="Build" src="https://github.com/darajoukar/PingStrip/actions/workflows/build.yml/badge.svg"></a>
+  <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.zip"><b>Download PingStrip.zip</b></a>
+  ·
+  <a href="https://github.com/darajoukar/PingStrip/releases/latest">Latest release</a>
+  ·
+  <a href="CHANGELOG.md">Changelog</a>
+  ·
+  <a href="https://github.com/darajoukar/PingStrip/issues/new/choose">Report a problem</a>
+  ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+<p align="center"><img src="docs/strip.png" alt="The strip on a light and a dark taskbar"></p>
 
 ## Features
 
