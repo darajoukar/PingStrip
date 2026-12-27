@@ -1,4 +1,4 @@
-# Writes the text of a release: its changelog section, the install guide, checksums and a link to all commits.
+# Writes the text of a release: its changelog section and the install guide in English and Persian, checksums and a link to all commits.
 param(
     [Parameter(Mandatory)] [string]$Version,
     [Parameter(Mandatory)] [string]$Artifacts,
@@ -8,9 +8,20 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $repository = 'https://github.com/darajoukar/PingStrip'
 
-$sections = [regex]::Matches([IO.File]::ReadAllText("$root/CHANGELOG.md"), '(?ms)^## (\S+)[^\n]*\n(.*?)(?=^## |\z)')
+function Get-Sections([string]$File) {
+    [regex]::Matches([IO.File]::ReadAllText("$root/$File"), '(?ms)^## (\S+)[^\n]*\n(.*?)(?=^## |^</div>|\z)')
+}
+
+function Get-Changes([string]$File) {
+    $section = Get-Sections $File | Where-Object { $_.Groups[1].Value -eq $Version } | Select-Object -First 1
+    if (!$section -or !$section.Groups[2].Value.Trim()) { throw "$File has no changes for version $Version" }
+    $section.Groups[2].Value.Trim()
+}
+
+$changes = Get-Changes 'CHANGELOG.md'
+$persianChanges = Get-Changes 'CHANGELOG.fa.md'
+$sections = @(Get-Sections 'CHANGELOG.md')
 $index = 0..($sections.Count - 1) | Where-Object { $sections[$_].Groups[1].Value -eq $Version } | Select-Object -First 1
-if ($null -eq $index -or !$sections[$index].Groups[2].Value.Trim()) { throw "CHANGELOG.md has no changes for version $Version" }
 
 $checksums = foreach ($file in 'PingStrip.exe', 'PingStrip.zip') {
     $hash = (Get-FileHash "$Artifacts/$file" -Algorithm SHA256).Hash.ToLower()
@@ -24,8 +35,11 @@ $link = if ($index + 1 -lt $sections.Count) {
 }
 
 $text = @(
-    "## What's changed", '', $sections[$index].Groups[2].Value.Trim(), ''
+    "## What's changed", '', $changes, ''
     [IO.File]::ReadAllText("$root/docs/release-notes.md").Trim(), ''
+    '---', '', '<div dir="rtl">', ''
+    [IO.File]::ReadAllText("$root/docs/release-notes.fa.md").Trim().Replace('{changes}', $persianChanges), ''
+    '</div>', '', '---', ''
     '## Checksums (SHA-256)', '', '| File | SHA-256 |', '|---|---|'
     $checksums
     '', $link, ''
