@@ -17,6 +17,7 @@ internal static class Native
     public const int SwShowNoActivate = 8;
     private const int UlwAlpha = 2;
     private const int EmSetCueBanner = 0x1501;
+    private const int DwmUseImmersiveDarkMode = 20;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect
@@ -52,6 +53,23 @@ internal static class Native
 
     public static void SetPlaceholder(IntPtr textBox, string text) =>
         SendMessage(textBox, EmSetCueBanner, IntPtr.Zero, text);
+
+    public static void UseDarkTitleBar(IntPtr window)
+    {
+        int enabled = 1;
+        DwmSetWindowAttribute(window, DwmUseImmersiveDarkMode, ref enabled, sizeof(int));
+    }
+
+    public static void UseDarkScrollBars(IntPtr window) => SetWindowTheme(window, "DarkMode_Explorer", null);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetWindowTheme(IntPtr window, string? application, string? idList);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForSystem();
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, string lParam);

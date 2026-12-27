@@ -34,6 +34,10 @@ jobs:
             $hash = (Get-FileHash "artifacts/$file" -Algorithm SHA256).Hash.ToLower()
             "$hash  $file`n" | Out-File "artifacts/$file.sha256" -Encoding ascii -NoNewline
           }
+          # Also runs on pull requests, so that a version without changelog entries fails before it is released.
+          $version = ([xml](Get-Content src/PingStrip/PingStrip.csproj)).SelectSingleNode('//Version').InnerText
+          .github/release-notes.ps1 -Version $version -Artifacts artifacts -OutFile "$env:RUNNER_TEMP/notes.md"
+          Get-Content "$env:RUNNER_TEMP/notes.md"
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -44,4 +48,4 @@ jobs:
         run: |
           $version = ([xml](Get-Content src/PingStrip/PingStrip.csproj)).SelectSingleNode('//Version').InnerText
           if ("v$version" -ne $env:TAG) { throw "Tag $env:TAG does not match project version $version" }
-          gh release create $env:TAG artifacts/PingStrip.exe artifacts/PingStrip.exe.sha256 artifacts/PingStrip.zip artifacts/PingStrip.zip.sha256 --verify-tag --title "PingStrip $version" --notes-file docs/release-notes.md
+          gh release create $env:TAG artifacts/PingStrip.exe artifacts/PingStrip.exe.sha256 artifacts/PingStrip.zip artifacts/PingStrip.zip.sha256 --verify-tag --title "PingStrip $version" --notes-file "$env:RUNNER_TEMP/notes.md"

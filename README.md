@@ -36,15 +36,16 @@
 - **Several addresses side by side:** up to 10 IP addresses or host names, each with an optional label
 - **Chart behind the number:** one bar per ping, newest on the right; a failed ping is a full-height red bar
 - **Three colors:** reply, slow reply (from 300 ms, adjustable) and failure, all of which you can change
+- **Outage notifications:** optional; tells you when an address stops replying, and for how long it was gone
 - **Statistics on hover:** minimum, average, maximum and loss over the last 100 pings
-- **Fits in:** follows the light or dark taskbar and moves aside for the system tray
+- **Fits in:** follows the light or dark taskbar and moves aside for the system tray, and shrinks when the taskbar gets crowded
 - **Small:** a single file of under 100 KB, no installer, no administrator rights, nothing else to install
 
 ## Install
 
 1. Download [`PingStrip.exe`](https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.exe). The [latest release](https://github.com/darajoukar/PingStrip/releases/latest) also has it as a zip file.
 2. Move it to a folder where it can stay, and run it. It starts by pinging `8.8.8.8`.
-3. Right-click the strip and choose **Settings** to change the addresses or to start it with Windows.
+3. Right-click the strip and choose **Settings** to change the addresses or to start it with Windows. The same menu pauses pinging.
 
 The program is not code-signed, so SmartScreen may show a warning the first time. To check the download, compare its hash with `PingStrip.exe.sha256` from the release:
 
@@ -79,7 +80,7 @@ Settings are stored in `%APPDATA%\PingStrip\settings.xml`.
 
 Windows 11 has no official way to add something to the taskbar. PingStrip places its own window there, so a Windows update may break it until it is adapted.
 
-The strip appears on the primary display only, and hides while the taskbar is on the left or right side of the screen. With very many open windows it can cover taskbar buttons.
+The strip appears on the primary display only, and hides while the taskbar is on the left or right side of the screen. It hides its labels and shortens its chart to make room for taskbar buttons, but with very many open windows it can still cover some.
 
 ## Privacy
 

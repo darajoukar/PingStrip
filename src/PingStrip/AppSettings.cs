@@ -32,6 +32,7 @@ public sealed class AppSettings
     public const int MinFontSize = 9, MaxFontSize = 20;
     public const int MinBarOpacity = 5, MaxBarOpacity = 100;
     public const int MaxOffset = 3000;
+    public const int MinOutageThreshold = 2, MaxOutageThreshold = 100;
 
     public UiLanguage Language { get; set; } = UiLanguage.Auto;
 
@@ -52,6 +53,12 @@ public sealed class AppSettings
 
     /// <summary>Extra distance from the system tray, in pixels at 100% scaling.</summary>
     public int Offset { get; set; }
+
+    /// <summary>Show a Windows notification when an address stops or starts replying again.</summary>
+    public bool NotifyOutages { get; set; }
+
+    /// <summary>Failed pings in a row that count as an outage.</summary>
+    public int OutageThreshold { get; set; } = 5;
 
     /// <summary>"#RRGGBB", or empty to follow the light or dark taskbar.</summary>
     public string SuccessColor { get; set; } = "";
@@ -88,6 +95,7 @@ public sealed class AppSettings
         BarOpacityPercent = Clamp(BarOpacityPercent, MinBarOpacity, MaxBarOpacity);
         FontSize = Clamp(FontSize, MinFontSize, MaxFontSize);
         Offset = Clamp(Offset, 0, MaxOffset);
+        OutageThreshold = Clamp(OutageThreshold, MinOutageThreshold, MaxOutageThreshold);
         SuccessColor = NormalizeColor(SuccessColor);
         WarningColor = NormalizeColor(WarningColor);
         FailureColor = NormalizeColor(FailureColor);

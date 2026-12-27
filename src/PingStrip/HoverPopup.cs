@@ -9,7 +9,7 @@ internal sealed class HoverPopup : Form
 {
     private const int Distance = 8;
 
-    private readonly Label _label = new() { AutoSize = true, Padding = new Padding(8, 6, 8, 6) };
+    private readonly Label _label = new() { AutoSize = true };
 
     public HoverPopup()
     {
@@ -40,12 +40,15 @@ internal sealed class HoverPopup : Form
         ForeColor = isLight ? Color.FromArgb(30, 30, 30) : Color.White;
         _label.RightToLeft = Strings.IsPersian ? RightToLeft.Yes : RightToLeft.No;
         _label.Text = text;
+        float scale = SettingsTheme.Scale(this);
+        _label.Padding = new Padding((int)(8 * scale), (int)(6 * scale), (int)(8 * scale), (int)(6 * scale));
+        int distance = (int)(Distance * scale);
 
         Size size = _label.PreferredSize;
         Rectangle screen = Screen.FromRectangle(target).Bounds;
         int x = Math.Max(screen.Left, Math.Min(screen.Right - size.Width, target.Left + (target.Width - size.Width) / 2));
-        int above = target.Top - Distance - size.Height;
-        Location = new Point(x, above >= screen.Top ? above : target.Bottom + Distance);
+        int above = target.Top - distance - size.Height;
+        Location = new Point(x, above >= screen.Top ? above : target.Bottom + distance);
         Visible = true;
     }
 }

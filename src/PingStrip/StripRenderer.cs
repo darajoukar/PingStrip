@@ -36,18 +36,13 @@ internal static class StripRenderer
     private const int HaloAlpha = 150;
     private const string WidestText = "0000";
 
-    public static StripImage Render(IReadOnlyList<PingMonitor> monitors, AppSettings settings, bool isLight, int height, float scale)
+    public static StripImage Render(IReadOnlyList<PingMonitor> monitors, AppSettings settings, bool isLight, int height, float scale,
+        Compactness compactness = Compactness.Full, bool isPaused = false)
     {
-        using var font = new Font("Segoe UI", settings.FontSize * scale, FontStyle.Bold, GraphicsUnit.Pixel);
-        using var labelFont = new Font("Segoe UI", settings.FontSize * LabelFontRatio * scale, GraphicsUnit.Pixel);
-        using var format = new StringFormat(StringFormat.GenericTypographic)
-        {
-            Alignment = StringAlignment.Center,
-            LineAlignment = StringAlignment.Center,
-            FormatFlags = StringFormatFlags.NoWrap
-        };
-
-        List<Rectangle> cells = Measure(monitors, settings, height, scale, font, labelFont, format, out int chartWidth);
+        using Font font = CreateFont(settings, scale);
+        using Font labelFont = CreateLabelFont(settings, scale);
+        using StringFormat format = CreateFormat();
+        List<Rectangle> cells = Measure(monitors, settings, height, scale, compactness, font, labelFont, format, out int chartWidth);
         var bitmap = new Bitmap(cells[cells.Count - 1].Right, height);
         using Graphics graphics = Graphics.FromImage(bitmap);
         // Alpha 1 is invisible but, unlike alpha 0, still receives the mouse.
@@ -61,17 +56,34 @@ internal static class StripRenderer
             var chart = new Rectangle(cell.Right - chartWidth, 0, chartWidth, height);
             PingHistory history = monitors[i].History;
 
-            if (monitors[i].Target.Label.Length > 0)
+            if (HasLabel(monitors[i], compactness))
             {
                 var labelArea = Rectangle.FromLTRB(cell.Left, 0, chart.Left - (int)(LabelGap * scale), height);
                 DrawText(graphics, monitors[i].Target.Label, labelFont, palette.Neutral, null, labelArea, format, scale);
             }
 
-            DrawBars(graphics, history.Last(settings.BarCount), settings, palette, chart, scale);
+            int barCount = Math.Min(settings.BarCount, (int)(chartWidth / (BarPitch * scale)));
+            DrawBars(graphics, history.Last(barCount), settings, palette, chart, scale);
+            if (isPaused)
+            {
+                DrawPauseSign(graphics, palette, chart, settings.FontSize * scale);
+                continue;
+            }
             Color color = history.Latest is PingSample latest ? palette.For(latest) : palette.Neutral;
             DrawText(graphics, history.Latest?.Text ?? "...", font, color, palette.Halo, chart, format, scale);
         }
         return new StripImage(bitmap, cells);
+    }
+
+    /// <summary>Width of the strip for each <see cref="Compactness"/> value.</summary>
+    public static IReadOnlyList<int> MeasureWidths(IReadOnlyList<PingMonitor> monitors, AppSettings settings, float scale)
+    {
+        using Font font = CreateFont(settings, scale);
+        using Font labelFont = CreateLabelFont(settings, scale);
+        using StringFormat format = CreateFormat();
+        return new[] { Compactness.Full, Compactness.NoLabels, Compactness.NarrowChart }
+            .Select(level => Measure(monitors, settings, 1, scale, level, font, labelFont, format, out _).Last().Right)
+            .ToList();
     }
 
     public static int GetBarHeight(PingSample sample, long peak, int maxHeight) =>
@@ -79,8 +91,24 @@ internal static class StripRenderer
             ? Math.Max(1, (int)Math.Round((double)sample.Milliseconds / peak * maxHeight))
             : maxHeight;
 
+    private static Font CreateFont(AppSettings settings, float scale) =>
+        new("Segoe UI", settings.FontSize * scale, FontStyle.Bold, GraphicsUnit.Pixel);
+
+    private static Font CreateLabelFont(AppSettings settings, float scale) =>
+        new("Segoe UI", settings.FontSize * LabelFontRatio * scale, GraphicsUnit.Pixel);
+
+    private static StringFormat CreateFormat() => new(StringFormat.GenericTypographic)
+    {
+        Alignment = StringAlignment.Center,
+        LineAlignment = StringAlignment.Center,
+        FormatFlags = StringFormatFlags.NoWrap
+    };
+
+    private static bool HasLabel(PingMonitor monitor, Compactness compactness) =>
+        compactness == Compactness.Full && monitor.Target.Label.Length > 0;
+
     private static List<Rectangle> Measure(
-        IReadOnlyList<PingMonitor> monitors, AppSettings settings, int height, float scale,
+        IReadOnlyList<PingMonitor> monitors, AppSettings settings, int height, float scale, Compactness compactness,
         Font font, Font labelFont, StringFormat format, out int chartWidth)
     {
         using var surface = new Bitmap(1, 1);
@@ -88,14 +116,16 @@ internal static class StripRenderer
         graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
         int textWidth = (int)Math.Ceiling(graphics.MeasureString(WidestText, font, PointF.Empty, format).Width + 2 * scale);
-        chartWidth = Math.Max((int)(settings.BarCount * BarPitch * scale), textWidth);
+        chartWidth = compactness == Compactness.NarrowChart
+            ? textWidth
+            : Math.Max((int)Math.Ceiling(settings.BarCount * BarPitch * scale), textWidth);
 
         var cells = new List<Rectangle>();
         int x = 0;
         foreach (PingMonitor monitor in monitors)
         {
             int width = chartWidth;
-            if (monitor.Target.Label.Length > 0)
+            if (HasLabel(monitor, compactness))
                 width += (int)Math.Ceiling(graphics.MeasureString(monitor.Target.Label, labelFont, PointF.Empty, format).Width + LabelGap * scale);
             cells.Add(new Rectangle(x, 0, width, height));
             x += width + (int)(CellGap * scale);
@@ -119,6 +149,17 @@ internal static class StripRenderer
             using var brush = new SolidBrush(Color.FromArgb(alpha, palette.For(samples[i])));
             graphics.FillRectangle(brush, x, chart.Bottom - margin - height, (int)(BarWidth * scale), height);
         }
+    }
+
+    private static void DrawPauseSign(Graphics graphics, Palette palette, Rectangle chart, float size)
+    {
+        float barWidth = size * 0.22f;
+        float height = size * 0.75f;
+        float x = chart.Left + chart.Width / 2f;
+        float y = chart.Top + (chart.Height - height) / 2;
+        using var brush = new SolidBrush(palette.Neutral);
+        graphics.FillRectangle(brush, x - 1.4f * barWidth, y, barWidth, height);
+        graphics.FillRectangle(brush, x + 0.4f * barWidth, y, barWidth, height);
     }
 
     private static void DrawText(
