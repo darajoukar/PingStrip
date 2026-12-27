@@ -1,12 +1,34 @@
+<p align="center"><img src="docs/icon.png" width="96" alt=""></p>
+
+<h1 align="center">PingStrip</h1>
+
+<p align="center" dir="rtl">نمایش زندهٔ زمان پینگ روی تسک‌بار ویندوز ۱۱، با یک نمودار کوچک از آخرین نتایج پشت هر عدد.</p>
+
+<p align="center"><a href="README.md">English</a> | <b>فارسی</b></p>
+
+<p align="center">
+  <a href="https://github.com/darajoukar/PingStrip/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/darajoukar/PingStrip?label=release&color=2ea44f"></a>
+  <a href="https://github.com/darajoukar/PingStrip/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/darajoukar/PingStrip/PingStrip.zip?label=downloads"></a>
+  <a href="https://github.com/darajoukar/PingStrip/actions/workflows/build.yml"><img alt="Build" src="https://github.com/darajoukar/PingStrip/actions/workflows/build.yml/badge.svg"></a>
+  <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
+
+<p align="center" dir="rtl">
+  <a href="https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.zip"><b>دانلود PingStrip.zip</b></a>
+  ·
+  <a href="https://github.com/darajoukar/PingStrip/releases/latest">آخرین نسخه</a>
+  ·
+  <a href="CHANGELOG.md">فهرست تغییرات</a>
+  ·
+  <a href="https://github.com/darajoukar/PingStrip/issues/new/choose">گزارش مشکل</a>
+  ·
+  <a href="CONTRIBUTING.md">مشارکت</a>
+</p>
+
+<p align="center"><img src="docs/strip.png" alt="نوار روی تسک‌بار روشن و تیره"></p>
+
 <div dir="rtl">
-
-# پینگ‌استریپ (PingStrip)
-
-نمایش زندهٔ زمان پینگ روی تسک‌بار ویندوز ۱۱، با یک نمودار کوچک از آخرین نتایج پشت هر عدد.
-
-[نسخهٔ انگلیسی](README.md)
-
-![نوار روی تسک‌بار روشن و تیره](docs/strip.png)
 
 ## امکانات
 
