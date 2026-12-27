@@ -18,8 +18,8 @@ internal sealed class TaskbarButtons
     private readonly Stopwatch _sinceRead = new();
     private bool _isReading;
 
-    /// <summary>Screen position where the last app button ends; 0 until it is known.</summary>
-    public int Right { get; private set; }
+    /// <summary>Screen position where the last app button ends; empty until it is known.</summary>
+    public Point End { get; private set; }
 
     /// <summary>The widgets (weather) button, which sits beside the tray on a left-aligned taskbar.</summary>
     public Rectangle? Widgets { get; private set; }
@@ -32,7 +32,7 @@ internal sealed class TaskbarButtons
         _isReading = true;
         try
         {
-            (Right, Widgets) = await Task.Run(() => Read(taskbar));
+            (End, Widgets) = await Task.Run(() => Read(taskbar));
         }
         catch (Exception exception) when (exception is ElementNotAvailableException or ArgumentException or COMException or InvalidOperationException or TimeoutException)
         {
@@ -45,7 +45,7 @@ internal sealed class TaskbarButtons
         }
     }
 
-    private static (int Right, Rectangle? Widgets) Read(IntPtr taskbar)
+    private static (Point End, Rectangle? Widgets) Read(IntPtr taskbar)
     {
         // Outside the cache request, which returns elements that cannot be searched.
         AutomationElement root = AutomationElement.FromHandle(taskbar);
@@ -55,7 +55,7 @@ internal sealed class TaskbarButtons
         cache.Add(AutomationElement.AutomationIdProperty);
         using IDisposable activation = cache.Activate();
 
-        int right = 0;
+        Point end = Point.Empty;
         Rectangle? widgets = null;
         var isButton = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button);
         foreach (AutomationElement button in root.FindAll(TreeScope.Descendants, isButton))
@@ -63,14 +63,14 @@ internal sealed class TaskbarButtons
             System.Windows.Rect area = button.Cached.BoundingRectangle;
             string id = button.Cached.AutomationId;
             bool isAppButton = button.Cached.ClassName.StartsWith("Taskbar.", StringComparison.Ordinal)
-                || id is "StartButton" or "SearchButton" or "TaskViewButton";
+                || id is "StartButton" or "SearchButton" or "TaskViewButton" or "OverflowButton";
             if (area.IsEmpty || area.Width <= 0)
                 continue;
             if (id == "WidgetsButton")
                 widgets = Rectangle.FromLTRB((int)area.Left, (int)area.Top, (int)area.Right, (int)area.Bottom);
             else if (isAppButton)
-                right = Math.Max(right, (int)area.Right);
+                end = new Point(Math.Max(end.X, (int)area.Right), Math.Max(end.Y, (int)area.Bottom));
         }
-        return (right, widgets);
+        return (end, widgets);
     }
 }

@@ -57,6 +57,9 @@ public sealed class AppSettings
     /// <summary>Show a Windows notification when an address stops or starts replying again.</summary>
     public bool NotifyOutages { get; set; }
 
+    /// <summary>Write every outage to outages.csv beside the settings.</summary>
+    public bool LogOutages { get; set; } = true;
+
     /// <summary>Failed pings in a row that count as an outage.</summary>
     public int OutageThreshold { get; set; } = 5;
 

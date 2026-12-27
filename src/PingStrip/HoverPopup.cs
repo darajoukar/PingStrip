@@ -4,22 +4,23 @@ using System.Windows.Forms;
 
 namespace PingStrip;
 
-/// <summary>Statistics shown above the strip. The WinForms ToolTip only appears over the active window, which the taskbar never is.</summary>
+/// <summary>State and last minute of one address, shown beside the strip while the mouse is over it.</summary>
 internal sealed class HoverPopup : Form
 {
     private const int Distance = 8;
 
-    private readonly Label _label = new() { AutoSize = true };
+    private static readonly Size BaseSize = new(350, 262);
+
+    private readonly MonitorPanel _panel = new() { Dock = DockStyle.Fill };
+    private PingMonitor? _monitor;
+    private int _version;
 
     public HoverPopup()
     {
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Font = SystemFonts.MessageBoxFont;
-        Controls.Add(_label);
+        Controls.Add(_panel);
     }
 
     protected override bool ShowWithoutActivation => true;
@@ -34,21 +35,44 @@ internal sealed class HoverPopup : Form
         }
     }
 
-    public void ShowNear(Rectangle target, string text, bool isLight)
+    protected override void OnHandleCreated(EventArgs e)
     {
-        BackColor = isLight ? Color.FromArgb(249, 249, 249) : Color.FromArgb(44, 44, 44);
-        ForeColor = isLight ? Color.FromArgb(30, 30, 30) : Color.White;
-        _label.RightToLeft = Strings.IsPersian ? RightToLeft.Yes : RightToLeft.No;
-        _label.Text = text;
-        float scale = SettingsTheme.Scale(this);
-        _label.Padding = new Padding((int)(8 * scale), (int)(6 * scale), (int)(8 * scale), (int)(6 * scale));
-        int distance = (int)(Distance * scale);
+        base.OnHandleCreated(e);
+        Native.UseRoundCorners(Handle);
+    }
 
-        Size size = _label.PreferredSize;
-        Rectangle screen = Screen.FromRectangle(target).Bounds;
-        int x = Math.Max(screen.Left, Math.Min(screen.Right - size.Width, target.Left + (target.Width - size.Width) / 2));
-        int above = target.Top - distance - size.Height;
-        Location = new Point(x, above >= screen.Top ? above : target.Bottom + distance);
+    /// <param name="version">Changes when there is something new to draw.</param>
+    public void ShowNear(Rectangle target, bool isVertical, PingMonitor monitor, AppSettings settings, bool isPaused, bool isLight, int version)
+    {
+        if (!Visible || _monitor != monitor || _version != version)
+        {
+            _panel.Show(monitor, settings, isPaused, isLight);
+            _monitor = monitor;
+            _version = version;
+        }
+
+        float scale = SettingsTheme.Scale(this);
+        var size = new Size((int)(BaseSize.Width * scale), (int)(BaseSize.Height * scale));
+        Bounds = new Rectangle(Place(target, size, Screen.FromRectangle(target).Bounds, isVertical, (int)(Distance * scale)), size);
         Visible = true;
     }
+
+    /// <summary>Centers the window on the target, on the side where there is room.</summary>
+    internal static Point Place(Rectangle target, Size size, Rectangle screen, bool isVertical, int distance)
+    {
+        if (isVertical)
+        {
+            int left = target.Left - distance - size.Width;
+            return new Point(
+                left >= screen.Left ? left : target.Right + distance,
+                Clamp(target.Top + (target.Height - size.Height) / 2, screen.Top + distance, screen.Bottom - distance - size.Height));
+        }
+
+        int above = target.Top - distance - size.Height;
+        return new Point(
+            Clamp(target.Left + (target.Width - size.Width) / 2, screen.Left + distance, screen.Right - distance - size.Width),
+            above >= screen.Top ? above : target.Bottom + distance);
+    }
+
+    private static int Clamp(int value, int minimum, int maximum) => Math.Max(minimum, Math.Min(maximum, value));
 }

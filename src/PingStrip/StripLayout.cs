@@ -21,6 +21,9 @@ internal static class StripLayout
     // Extra room needed before growing again, so that a neighbour changing by a few pixels does not make the strip flicker.
     private const int GrowMargin = 12;
 
+    /// <summary>Swaps the axes, so that a vertical taskbar can be handled as a horizontal one.</summary>
+    public static Rectangle Transpose(Rectangle area) => new(area.Y, area.X, area.Height, area.Width);
+
     /// <summary>Left edge of the tray, or of the things lined up directly beside it.</summary>
     public static int FindRightEdge(int trayLeft, IEnumerable<Rectangle> neighbours, float scale)
     {
@@ -33,15 +36,15 @@ internal static class StripLayout
         return edge;
     }
 
-    /// <param name="widths">Width of the strip for each <see cref="Compactness"/> value, widest first.</param>
-    public static Compactness Choose(IReadOnlyList<int> widths, int available, Compactness current, float scale)
+    /// <param name="lengths">Length of the strip for each <see cref="Compactness"/> value, longest first.</param>
+    public static Compactness Choose(IReadOnlyList<int> lengths, int available, Compactness current, float scale)
     {
-        for (int level = 0; level < widths.Count - 1; level++)
+        for (int level = 0; level < lengths.Count - 1; level++)
         {
             int margin = level < (int)current ? (int)(GrowMargin * scale) : 0;
-            if (widths[level] + margin <= available)
+            if (lengths[level] + margin <= available)
                 return (Compactness)level;
         }
-        return (Compactness)(widths.Count - 1);
+        return (Compactness)(lengths.Count - 1);
     }
 }

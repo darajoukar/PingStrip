@@ -37,9 +37,13 @@
 - **Chart behind the number:** one bar per ping, newest on the right; a failed ping is a full-height red bar
 - **Three colors:** reply, slow reply (from 300 ms, adjustable) and failure, all of which you can change
 - **Outage notifications:** optional; tells you when an address stops replying, and for how long it was gone
-- **Statistics on hover:** minimum, average, maximum and loss over the last 100 pings
-- **Fits in:** follows the light or dark taskbar and moves aside for the system tray, and shrinks when the taskbar gets crowded
-- **Small:** a single file of under 100 KB, no installer, no administrator rights, nothing else to install
+- **Hover window:** state, a chart of the last minute, minimum, average, maximum, jitter and loss
+- **One-hour chart:** click an address to open it, and copy a report for your internet provider
+- **Outage history:** every outage in a CSV file, with a hint whether the problem is in your own network or beyond the router
+- **Fits in:** follows the light or dark taskbar at any side of the screen, moves aside for the system tray, and shrinks when the taskbar gets crowded
+- **Small:** a single file of about 100 KB, no installer, no administrator rights, nothing else to install
+
+![Hover window](docs/hover.png)
 
 ## Install
 
@@ -69,7 +73,7 @@ Get-FileHash PingStrip.exe
 
 ![Settings window](docs/settings.png)
 
-Settings are stored in `%APPDATA%\PingStrip\settings.xml`.
+Settings are stored in `%APPDATA%\PingStrip\settings.xml`, and outages in `outages.csv` in the same folder. The one-hour chart is kept in memory only.
 
 ## Compatibility
 
@@ -80,11 +84,11 @@ Settings are stored in `%APPDATA%\PingStrip\settings.xml`.
 
 Windows 11 has no official way to add something to the taskbar. PingStrip places its own window there, so a Windows update may break it until it is adapted.
 
-The strip appears on the primary display only, and hides while the taskbar is on the left or right side of the screen. It hides its labels and shortens its chart to make room for taskbar buttons, but with very many open windows it can still cover some.
+The strip appears on the primary display only. It hides its labels and shortens its chart to make room for taskbar buttons, but with very many open windows it can still cover some.
 
 ## Privacy
 
-PingStrip sends pings to the addresses you enter, and DNS lookups for host names. It sends nothing else and collects nothing.
+PingStrip sends pings to the addresses you enter, and DNS lookups for host names. When an address stops replying, it also pings your router. It sends nothing else and collects nothing.
 
 ## Contributing
 

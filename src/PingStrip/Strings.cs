@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace PingStrip;
 
@@ -11,6 +13,18 @@ internal static class Strings
     public static string SettingsMenu => Pick("Settings...", "تنظیمات...");
     public static string Pause => Pick("Pause pinging", "توقف پینگ");
     public static string Resume => Pick("Resume pinging", "ادامهٔ پینگ");
+    public static string OutageHistory => Pick("Outage history", "تاریخچهٔ قطعی‌ها");
+    public static string NoOutagesLogged => Pick("No outage has been recorded yet.", "هنوز قطعی‌ای ثبت نشده است.");
+    public static string CopyReport => Pick("Copy report", "کپی گزارش");
+    public static string Copied => Pick("Copied", "کپی شد");
+    public static string CopyFailed => Pick("Could not copy", "کپی نشد");
+    public static string Paused => Pick("Paused", "متوقف شده");
+    public static string Now => Pick("now", "اکنون");
+    public static string Minimum => Pick("Minimum", "کمترین");
+    public static string Average => Pick("Average", "میانگین");
+    public static string Maximum => Pick("Maximum", "بیشترین");
+    public static string Jitter => Pick("Jitter", "نوسان");
+    public static string Lost => Pick("Lost", "ازدست‌رفته");
     public static string Exit => Pick("Exit", "خروج");
     public static string SettingsTitle => Pick("PingStrip settings", "تنظیمات PingStrip");
     public static string Preview => Pick("Preview", "پیش‌نمایش");
@@ -30,10 +44,11 @@ internal static class Strings
     public static string BarOpacity => Pick("Bar opacity (%)", "پررنگی میله‌ها (درصد)");
     public static string FontSize => Pick("Font size", "اندازهٔ فونت");
     public static string Offset => Pick("Distance from the tray (px)", "فاصله از کنار ساعت (پیکسل)");
-    public static string OffsetHint => Pick("Moves the strip to the left", "نوار را به چپ می‌برد");
+    public static string OffsetHint => Pick("Moves the strip away from the clock", "نوار را از ساعت دور می‌کند");
     public static string NotifyOutages => Pick("Outage notifications", "اعلان قطع و وصل");
     public static string NotifyOutagesHint => Pick("When an address stops or starts replying", "وقتی آدرسی قطع یا دوباره وصل شود");
-    public static string OutageThreshold => Pick("Failed pings before notifying", "تعداد پینگ ناموفق تا اعلان");
+    public static string LogOutages => Pick("Keep outage history", "ثبت تاریخچهٔ قطعی‌ها");
+    public static string OutageThreshold => Pick("Failed pings that count as an outage", "تعداد پینگ ناموفق تا ثبت قطعی");
     public static string Language => Pick("Language", "زبان");
     public static string SuccessColor => Pick("Reply", "پاسخ موفق");
     public static string WarningColor => Pick("Slow reply", "پاسخ کند");
@@ -53,32 +68,101 @@ internal static class Strings
         IsPersian = language == UiLanguage.Persian
             || (language == UiLanguage.Auto && CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa");
 
-    public static string Describe(PingMonitor monitor, bool isPaused)
-    {
-        PingTarget target = monitor.Target;
-        string title = target.Label.Length > 0 ? target.Label + " - " + target.Address : target.Address;
-        if (isPaused)
-            title += Environment.NewLine + Pick("Paused", "متوقف شده");
-        PingStatistics statistics = monitor.History.GetStatistics();
-        if (statistics.Count == 0)
-            return title;
+    public static string GetName(PingTarget target) =>
+        target.Label.Length > 0 ? target.Label + " (" + target.Address + ")" : target.Address;
 
-        string loss = statistics.LossPercent.ToString("0.#", CultureInfo.InvariantCulture);
-        return string.Join(Environment.NewLine,
-            title,
-            Pick($"Last {statistics.Count} pings", $"{statistics.Count} پینگ آخر"),
-            Pick("Minimum: ", "کمترین: ") + Milliseconds(statistics.Minimum),
-            Pick("Average: ", "میانگین: ") + Milliseconds(statistics.Average),
-            Pick("Maximum: ", "بیشترین: ") + Milliseconds(statistics.Maximum),
-            Pick("Lost: ", "ازدست‌رفته: ") + loss + Pick("%", " درصد"));
+    public static string DescribeState(OutageTracker outages, bool isPaused, DateTime utcNow)
+    {
+        if (isPaused)
+            return Paused;
+        if (outages.Current is Outage outage)
+            return Pick("No reply for ", "قطع، ") + FormatDuration(outage.GetDuration(utcNow));
+        return outages.UpSinceUtc is DateTime since
+            ? Pick("Replying for ", "وصل، ") + FormatDuration(utcNow - since)
+            : Pick("Waiting", "در انتظار پاسخ");
     }
 
-    public static string DescribeOutage(PingTarget target, OutageChange change)
+    /// <summary>What stands beside the number or code of a result.</summary>
+    public static string DescribeResult(PingSample sample) => sample.Outcome switch
     {
-        string name = target.Label.Length > 0 ? target.Label + " (" + target.Address + ")" : target.Address;
-        return change.IsStart
-            ? Pick($"{name} is not replying", $"آدرس {name} پاسخ نمی‌دهد")
-            : Pick($"{name} is back after {FormatDuration(change.Duration)}", $"آدرس {name} بعد از {FormatDuration(change.Duration)} وصل شد");
+        PingOutcome.Success => Pick("ms", "میلی‌ثانیه"),
+        PingOutcome.Timeout => Pick("no reply in time", "پاسخی نرسید"),
+        PingOutcome.NetworkDown => Pick("network not reachable", "شبکه در دسترس نیست"),
+        PingOutcome.NameNotResolved => Pick("host name not found", "نام دامنه پیدا نشد"),
+        _ => Pick("error", "خطا")
+    };
+
+    public static string DescribeLastOutage(OutageTracker outages)
+    {
+        if (outages.Current is Outage current)
+            return DescribeRouter(current);
+        if (outages.Recent.Count == 0)
+            return Pick("No outage since the program started", "از شروع برنامه قطعی نبوده");
+        Outage last = outages.Recent[outages.Recent.Count - 1];
+        return Pick("Last outage: ", "آخرین قطعی: ") + DescribePeriod(last);
+    }
+
+    public static string DescribeOutage(PingTarget target, Outage outage)
+    {
+        string name = GetName(target);
+        if (outage.EndUtc is DateTime end)
+        {
+            string duration = FormatDuration(end - outage.StartUtc);
+            return Pick($"{name} is back after {duration}", $"آدرس {name} بعد از {duration} وصل شد");
+        }
+        string router = DescribeRouter(outage);
+        return Pick($"{name} is not replying", $"آدرس {name} پاسخ نمی‌دهد") + (router.Length > 0 ? Pick(". ", "؛ ") + router : "");
+    }
+
+    /// <summary>A summary to send to, for example, the internet provider.</summary>
+    public static string CreateReport(PingMonitor monitor, DateTime utcNow)
+    {
+        DateTime from = utcNow - PingHistory.Span;
+        PingStatistics statistics = monitor.History.GetStatistics(PingHistory.Span);
+        var lines = new List<string>
+        {
+            Pick("Ping report for ", "گزارش پینگ ") + GetName(monitor.Target),
+            Pick("Created: ", "زمان گزارش: ") + FormatTime(utcNow),
+            Pick("Period: last hour, pings: ", "بازه: یک ساعت اخیر، تعداد پینگ: ") + statistics.Count,
+            $"{Minimum}: {Milliseconds(statistics.Minimum)}",
+            $"{Average}: {Milliseconds(statistics.Average)}",
+            $"{Maximum}: {Milliseconds(statistics.Maximum)}",
+            $"{Jitter}: {Milliseconds(statistics.Jitter)}",
+            $"{Lost}: {statistics.LossPercent.ToString("0.##", CultureInfo.InvariantCulture)}%"
+        };
+        List<Outage> outages = monitor.Outages.Recent.Where(outage => outage.EndUtc > from).ToList();
+        if (monitor.Outages.Current is Outage current)
+            outages.Add(current);
+        lines.Add(Pick("Outages: ", "تعداد قطعی: ") + outages.Count);
+        foreach (Outage outage in outages)
+        {
+            string router = DescribeRouter(outage);
+            lines.Add("- " + DescribePeriod(outage) + (router.Length > 0 ? Pick("; ", "؛ ") + router : ""));
+        }
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    public static string FormatAgo(TimeSpan span) => span.TotalMinutes <= 1
+        ? Pick($"{span.TotalSeconds:0} s ago", $"{span.TotalSeconds:0} ثانیه پیش")
+        : Pick($"{span.TotalMinutes:0} min ago", $"{span.TotalMinutes:0} دقیقه پیش");
+
+    private static string DescribeRouter(Outage outage) => outage.RouterReplied switch
+    {
+        true => Pick("The router replies, so the problem is beyond it", "مودم پاسخ می‌دهد، پس مشکل بعد از مودم است"),
+        false => Pick("The router does not reply either", "مودم هم پاسخ نمی‌دهد"),
+        null => ""
+    };
+
+    private static string DescribePeriod(Outage outage) =>
+        FormatTime(outage.StartUtc) + Pick(", ", "، ") + (outage.EndUtc is DateTime end
+            ? FormatDuration(end - outage.StartUtc)
+            : Pick("still going on", "هنوز ادامه دارد"));
+
+    private static string FormatTime(DateTime utc)
+    {
+        string time = utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        // Marked as left-to-right; Persian text would otherwise reorder its parts.
+        return Pick(time, "\u202A" + time + "\u202C");
     }
 
     public static string FormatDuration(TimeSpan duration)
