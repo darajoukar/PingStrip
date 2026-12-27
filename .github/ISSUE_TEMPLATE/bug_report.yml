@@ -1,0 +1,33 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Run "winver" and copy the version and build number
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PingStrip version
+      description: Shown at the bottom of the settings window
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: Other taskbar tools
+      description: For example StartAllBack, Windhawk, TrafficMonitor

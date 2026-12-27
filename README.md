@@ -1,0 +1,69 @@
+# PingStrip
+
+Live ping times on the Windows 11 taskbar, with a small chart of the latest results behind each number.
+
+[![Build](https://github.com/darajoukar/PingStrip/actions/workflows/build.yml/badge.svg)](https://github.com/darajoukar/PingStrip/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/darajoukar/PingStrip)](https://github.com/darajoukar/PingStrip/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[فارسی](README.fa.md)
+
+![The strip on a light and a dark taskbar](docs/strip.png)
+
+## Features
+
+- **Several addresses side by side:** up to 10 IP addresses or host names, each with an optional label
+- **Chart behind the number:** one bar per ping, newest on the right; a failed ping is a full-height red bar
+- **Three colors:** reply, slow reply (from 300 ms, adjustable) and failure, all of which you can change
+- **Statistics on hover:** minimum, average, maximum and loss over the last 100 pings
+- **Fits in:** follows the light or dark taskbar and moves aside for the system tray
+- **Small:** a single file of under 100 KB, no installer, no administrator rights, nothing else to install
+
+## Install
+
+1. Download `PingStrip.zip` from the [latest release](https://github.com/darajoukar/PingStrip/releases/latest).
+2. Extract `PingStrip.exe` to a folder where it can stay, and run it. It starts by pinging `8.8.8.8`.
+3. Right-click the strip and choose **Settings** to change the addresses or to start it with Windows.
+
+The program is not code-signed, so SmartScreen may show a warning the first time. To check the download, compare its hash with `PingStrip.zip.sha256`:
+
+```powershell
+Get-FileHash PingStrip.zip
+```
+
+**Uninstall:** turn off **Start with Windows** in settings, choose **Exit** from the right-click menu, then delete `PingStrip.exe` and the folder `%APPDATA%\PingStrip`.
+
+## What the codes mean
+
+| Text | Meaning |
+|---|---|
+| `42` | Reply time in milliseconds |
+| `TO` | No reply within the timeout |
+| `NET` | No network, or the destination cannot be reached |
+| `DNS` | The host name could not be resolved |
+| `ERR` | Any other error |
+
+## Settings
+
+![Settings window](docs/settings.png)
+
+Settings are stored in `%APPDATA%\PingStrip\settings.xml`.
+
+## Compatibility
+
+| Windows | Status |
+|---|---|
+| 11 | Supported |
+| 10, 8.1, 7 | Untested; [testers and developers wanted](CONTRIBUTING.md#help-wanted-other-windows-versions) |
+
+Windows 11 has no official way to add something to the taskbar. PingStrip places its own window there, so a Windows update may break it until it is adapted.
+
+The strip appears on the primary display only, and hides while the taskbar is on the left or right side of the screen. With very many open windows it can cover taskbar buttons.
+
+## Privacy
+
+PingStrip sends pings to the addresses you enter, and DNS lookups for host names. It sends nothing else and collects nothing.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under the [MIT License](LICENSE).

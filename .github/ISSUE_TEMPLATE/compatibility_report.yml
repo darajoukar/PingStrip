@@ -1,0 +1,27 @@
+name: Compatibility report
+description: Tell us how PingStrip behaves on Windows 7, 8.1, 10 or an unusual taskbar setup
+labels: [compatibility]
+body:
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Run "winver" and copy the version and build number
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: The program starts
+        - label: The strip is visible on the taskbar, in the right place
+        - label: The background of the strip is transparent
+        - label: Hovering shows the statistics
+        - label: Right-click opens the menu, and settings can be saved
+        - label: The strip returns after Explorer restarts
+  - type: textarea
+    id: details
+    attributes:
+      label: Details and a screenshot of the taskbar
+      description: Include the display scaling, for example 125%
