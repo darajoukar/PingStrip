@@ -18,7 +18,7 @@
 </p>
 
 <p align="center" dir="rtl">
-  <a href="https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.zip"><b>دانلود PingStrip.zip</b></a>
+  <a href="https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.exe"><b>دانلود PingStrip.exe</b></a>
   ·
   <a href="https://github.com/darajoukar/PingStrip/releases/latest">آخرین نسخه</a>
   ·
@@ -44,13 +44,13 @@
 
 ## نصب
 
-۱. فایل `PingStrip.zip` را از [آخرین نسخه](https://github.com/darajoukar/PingStrip/releases/latest) دانلود کنید.
+۱. فایل [`PingStrip.exe`](https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.exe) را دانلود کنید. نسخهٔ فشردهٔ آن هم در [آخرین نسخه](https://github.com/darajoukar/PingStrip/releases/latest) هست.
 
-۲. فایل `PingStrip.exe` را در پوشه‌ای ثابت باز کنید و اجرا کنید. برنامه با پینگ `8.8.8.8` شروع می‌کند.
+۲. فایل را به پوشه‌ای ثابت ببرید و اجرا کنید. برنامه با پینگ `8.8.8.8` شروع می‌کند.
 
 ۳. روی نوار کلیک راست کنید و «تنظیمات» را بزنید تا آدرس‌ها یا اجرای خودکار را تغییر دهید.
 
-برنامه امضای دیجیتال ندارد و SmartScreen ممکن است بار اول هشدار بدهد. برای اطمینان، هش فایل را با `PingStrip.zip.sha256` مقایسه کنید.
+برنامه امضای دیجیتال ندارد و SmartScreen ممکن است بار اول هشدار بدهد. برای اطمینان، هش فایل را با `PingStrip.exe.sha256` مقایسه کنید.
 
 **حذف:** اجرای خودکار را در تنظیمات خاموش کنید، از منوی کلیک راست «خروج» را بزنید و بعد `PingStrip.exe` و پوشهٔ `%APPDATA%\PingStrip` را پاک کنید.
 
