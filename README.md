@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.zip"><b>Download PingStrip.zip</b></a>
+  <a href="https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.exe"><b>Download PingStrip.exe</b></a>
   ·
   <a href="https://github.com/darajoukar/PingStrip/releases/latest">Latest release</a>
   ·
@@ -42,14 +42,14 @@
 
 ## Install
 
-1. Download `PingStrip.zip` from the [latest release](https://github.com/darajoukar/PingStrip/releases/latest).
-2. Extract `PingStrip.exe` to a folder where it can stay, and run it. It starts by pinging `8.8.8.8`.
+1. Download [`PingStrip.exe`](https://github.com/darajoukar/PingStrip/releases/latest/download/PingStrip.exe). The [latest release](https://github.com/darajoukar/PingStrip/releases/latest) also has it as a zip file.
+2. Move it to a folder where it can stay, and run it. It starts by pinging `8.8.8.8`.
 3. Right-click the strip and choose **Settings** to change the addresses or to start it with Windows.
 
-The program is not code-signed, so SmartScreen may show a warning the first time. To check the download, compare its hash with `PingStrip.zip.sha256`:
+The program is not code-signed, so SmartScreen may show a warning the first time. To check the download, compare its hash with `PingStrip.exe.sha256` from the release:
 
 ```powershell
-Get-FileHash PingStrip.zip
+Get-FileHash PingStrip.exe
 ```
 
 **Uninstall:** turn off **Start with Windows** in settings, choose **Exit** from the right-click menu, then delete `PingStrip.exe` and the folder `%APPDATA%\PingStrip`.

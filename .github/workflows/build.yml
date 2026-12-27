@@ -28,9 +28,12 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory artifacts | Out-Null
-          Compress-Archive src/PingStrip/bin/Release/net48/PingStrip.exe, LICENSE artifacts/PingStrip.zip
-          $hash = (Get-FileHash artifacts/PingStrip.zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  PingStrip.zip`n" | Out-File artifacts/PingStrip.zip.sha256 -Encoding ascii -NoNewline
+          Copy-Item src/PingStrip/bin/Release/net48/PingStrip.exe artifacts
+          Compress-Archive artifacts/PingStrip.exe, LICENSE artifacts/PingStrip.zip
+          foreach ($file in 'PingStrip.exe', 'PingStrip.zip') {
+            $hash = (Get-FileHash "artifacts/$file" -Algorithm SHA256).Hash.ToLower()
+            "$hash  $file`n" | Out-File "artifacts/$file.sha256" -Encoding ascii -NoNewline
+          }
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -41,4 +44,4 @@ jobs:
         run: |
           $version = ([xml](Get-Content src/PingStrip/PingStrip.csproj)).SelectSingleNode('//Version').InnerText
           if ("v$version" -ne $env:TAG) { throw "Tag $env:TAG does not match project version $version" }
-          gh release create $env:TAG artifacts/PingStrip.zip artifacts/PingStrip.zip.sha256 --verify-tag --title "PingStrip $version" --notes-file docs/release-notes.md
+          gh release create $env:TAG artifacts/PingStrip.exe artifacts/PingStrip.exe.sha256 artifacts/PingStrip.zip artifacts/PingStrip.zip.sha256 --verify-tag --title "PingStrip $version" --notes-file docs/release-notes.md
