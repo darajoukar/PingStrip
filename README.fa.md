@@ -4,7 +4,10 @@
 
 <p align="center" dir="rtl">نمایش زندهٔ زمان پینگ روی تسک‌بار ویندوز ۱۱، با یک نمودار کوچک از آخرین نتایج پشت هر عدد.</p>
 
-<p align="center"><a href="README.md">English</a> | <b>فارسی</b></p>
+<p align="center">
+  <a href="README.md"><img src="docs/lang-en-off.svg" alt="English"></a>
+  <a href="README.fa.md"><img src="docs/lang-fa-on.svg" alt="فارسی (زبان فعلی)"></a>
+</p>
 
 <p align="center">
   <a href="https://github.com/darajoukar/PingStrip/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/darajoukar/PingStrip?label=release&color=2ea44f"></a>

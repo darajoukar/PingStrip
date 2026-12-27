@@ -4,7 +4,10 @@
 
 <p align="center">Live ping times on the Windows 11 taskbar, with a small chart of the latest results behind each number.</p>
 
-<p align="center"><b>English</b> | <a href="README.fa.md">فارسی</a></p>
+<p align="center">
+  <a href="README.md"><img src="docs/lang-en-on.svg" alt="English (current)"></a>
+  <a href="README.fa.md"><img src="docs/lang-fa-off.svg" alt="فارسی"></a>
+</p>
 
 <p align="center">
   <a href="https://github.com/darajoukar/PingStrip/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/darajoukar/PingStrip?label=release&color=2ea44f"></a>
