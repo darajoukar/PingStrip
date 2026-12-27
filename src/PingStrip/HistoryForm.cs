@@ -11,13 +11,13 @@ internal sealed class HistoryForm : Form
     private const int CopiedMessageMs = 2000;
     private static readonly int[] SpanMinutes = { 5, 15, 30, 60 };
 
-    private readonly MonitorPanel _panel = new() { Dock = DockStyle.Fill };
+    private readonly MonitorPanel _panel;
     private readonly RoundButton _copy = new() { Text = Strings.CopyReport };
-    private readonly RoundButton _openLog = new() { Text = Strings.OutageHistory };
     private readonly Timer _copied = new() { Interval = CopiedMessageMs };
 
-    public HistoryForm(Action openLog)
+    public HistoryForm(MonitorActions actions)
     {
+        _panel = new MonitorPanel(actions, true) { Dock = DockStyle.Fill };
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font = SystemFonts.MessageBoxFont;
         BackColor = SettingsTheme.Window;
@@ -29,15 +29,11 @@ internal sealed class HistoryForm : Form
         ClientSize = new Size(S(780), S(460));
         MinimumSize = new Size(S(460), S(360));
         var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = S(56), Padding = new Padding(S(12), S(10), S(12), 0) };
-        foreach (RoundButton button in new[] { _copy, _openLog })
-        {
-            button.Size = new Size(S(ButtonWidth), S(34));
-            footer.Controls.Add(button);
-        }
+        _copy.Size = new Size(S(ButtonWidth), S(34));
+        footer.Controls.Add(_copy);
         Controls.Add(_panel);
         Controls.Add(footer);
 
-        _openLog.Click += delegate { openLog(); };
         _copy.Click += delegate { CopyReport(); };
         _copied.Tick += delegate
         {

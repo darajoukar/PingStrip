@@ -8,6 +8,8 @@ namespace PingStrip;
 /// <summary>Pings one target in a loop and records the results. All callbacks arrive on the UI thread.</summary>
 internal sealed class PingMonitor
 {
+    private static int s_waitingCount;
+
     private bool _isStopped;
 
     /// <param name="target">What to ping.</param>
@@ -18,6 +20,9 @@ internal sealed class PingMonitor
         History = previous?.History ?? new PingHistory();
         Outages = previous?.Outages ?? new OutageTracker();
     }
+
+    /// <summary>Whether a ping of any monitor, also of a stopped one, still waits for its reply.</summary>
+    public static bool IsAnyWaiting => s_waitingCount > 0;
 
     public PingTarget Target { get; }
 
@@ -49,6 +54,7 @@ internal sealed class PingMonitor
 
     private async Task<PingSample> PingOnceAsync(Ping ping, int timeoutMs)
     {
+        s_waitingCount++;
         try
         {
             PingReply reply = await ping.SendPingAsync(Target.Address, timeoutMs);
@@ -62,6 +68,10 @@ internal sealed class PingMonitor
         {
             // Unpingable addresses such as 0.0.0.0.
             return new PingSample(PingOutcome.Error);
+        }
+        finally
+        {
+            s_waitingCount--;
         }
     }
 }

@@ -16,17 +16,30 @@ internal sealed class MonitorPanel : Control
     private const int ChartTop = 88;
     private const int BottomArea = 98;
     private const int BarAlpha = 190;
+    private const int ValueTop = 50;
+    private const int ButtonSize = 30;
+    private const int ButtonGap = 2;
+
+    private readonly IconButton _settingsButton;
+    private readonly IconButton _pauseButton;
+    private readonly IconButton _historyButton;
+    // The buttons are also in a window that is never active, where a tooltip normally stays hidden.
+    private readonly ToolTip _toolTip = new() { ShowAlways = true };
 
     private PingMonitor? _monitor;
     private AppSettings _settings = new();
     private bool _isPaused;
     private bool _isLight;
 
-    public MonitorPanel()
+    public MonitorPanel(MonitorActions actions, bool canFocus)
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         SetStyle(ControlStyles.Selectable, false);
-        AccessibleRole = AccessibleRole.Graphic;
+        AccessibleRole = AccessibleRole.Grouping;
+        _settingsButton = new IconButton(actions.ShowSettings, canFocus) { Icon = IconButton.SettingsIcon };
+        _pauseButton = new IconButton(actions.TogglePause, canFocus);
+        _historyButton = new IconButton(actions.OpenOutageLog, canFocus) { Icon = IconButton.HistoryIcon };
+        Controls.AddRange(new Control[] { _pauseButton, _historyButton, _settingsButton });
     }
 
     /// <summary>The time the chart and the statistics cover.</summary>
@@ -46,7 +59,42 @@ internal sealed class MonitorPanel : Control
         _isLight = isLight;
         BackColor = isLight ? Color.FromArgb(249, 249, 249) : Color.FromArgb(38, 38, 38);
         AccessibleName = Strings.GetName(monitor.Target) + ", " + Strings.DescribeState(monitor.Outages, isPaused, DateTime.UtcNow);
-        Invalidate();
+        _pauseButton.Icon = isPaused ? IconButton.ResumeIcon : IconButton.PauseIcon;
+        Describe(_pauseButton, isPaused ? Strings.Resume : Strings.Pause);
+        Describe(_historyButton, Strings.OutageHistory);
+        Describe(_settingsButton, Strings.SettingsTitle);
+        Invalidate(true);
+    }
+
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        float scale = SettingsTheme.Scale(this);
+        int size = (int)(ButtonSize * scale), step = size + (int)(ButtonGap * scale), inset = (int)(Inset * scale);
+        for (int i = 0; i < Controls.Count; i++)
+        {
+            // In reading order, ending at the far side.
+            int fromEnd = Controls.Count - 1 - i;
+            int left = Strings.IsPersian ? inset + fromEnd * step : Width - inset - size - fromEnd * step;
+            Controls[i].SetBounds(left, (int)(ValueTop * scale), size, size);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            _toolTip.Dispose();
+        base.Dispose(disposing);
+    }
+
+    private void Describe(IconButton button, string text)
+    {
+        button.ForeColor = SubtleColor;
+        if (button.Text == text)
+            return;
+        // Not drawn, but read by screen readers.
+        button.Text = text;
+        _toolTip.SetToolTip(button, text);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -95,12 +143,13 @@ internal sealed class MonitorPanel : Control
         PingSample? latest = _monitor.History.Latest;
         string value = latest?.Text ?? "...";
         int valueWidth = TextRenderer.MeasureText(graphics, value, large, Size.Empty, TextFormatFlags.NoPadding).Width;
-        int top = s(50);
+        int top = s(ValueTop);
         int left = Strings.IsPersian ? area.Right - valueWidth : area.Left;
         DrawText(graphics, value, large, latest is PingSample sample ? palette.For(sample) : TextColor, new Rectangle(left, top, valueWidth, s(32)), Place.Center);
         string unit = latest is PingSample result ? Strings.DescribeResult(result) : "";
-        int unitLeft = Strings.IsPersian ? area.Left : left + valueWidth + s(6);
-        int unitRight = Strings.IsPersian ? left - s(6) : area.Right;
+        int buttons = Controls.Count * s(ButtonSize + ButtonGap);
+        int unitLeft = Strings.IsPersian ? area.Left + buttons : left + valueWidth + s(6);
+        int unitRight = Strings.IsPersian ? left - s(6) : area.Right - buttons;
         DrawText(graphics, unit, normal, SubtleColor, Rectangle.FromLTRB(unitLeft, top + s(8), unitRight, top + s(28)), Place.Start);
     }
 

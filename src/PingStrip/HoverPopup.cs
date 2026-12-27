@@ -11,12 +11,16 @@ internal sealed class HoverPopup : Form
 
     private static readonly Size BaseSize = new(350, 262);
 
-    private readonly MonitorPanel _panel = new() { Dock = DockStyle.Fill };
+    private readonly MonitorPanel _panel;
     private PingMonitor? _monitor;
     private int _version;
 
-    public HoverPopup()
+    public HoverPopup(MonitorActions actions)
     {
+        _panel = new MonitorPanel(new MonitorActions(
+            () => HideAndRun(actions.ShowSettings),
+            actions.TogglePause,
+            () => HideAndRun(actions.OpenOutageLog)), false) { Dock = DockStyle.Fill };
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
@@ -55,6 +59,12 @@ internal sealed class HoverPopup : Form
         var size = new Size((int)(BaseSize.Width * scale), (int)(BaseSize.Height * scale));
         Bounds = new Rectangle(Place(target, size, Screen.FromRectangle(target).Bounds, isVertical, (int)(Distance * scale)), size);
         Visible = true;
+    }
+
+    private void HideAndRun(Action action)
+    {
+        Hide();
+        action();
     }
 
     /// <summary>Centers the window on the target, on the side where there is room.</summary>

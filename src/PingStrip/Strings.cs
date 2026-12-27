@@ -31,6 +31,18 @@ internal static class Strings
     public static string TargetsPage => Pick("Addresses", "آدرس‌ها");
     public static string AppearancePage => Pick("Appearance", "ظاهر");
     public static string GeneralPage => Pick("General", "عمومی");
+    public static string UpdatesPage => Pick("Updates", "به‌روزرسانی");
+    public static string CheckForUpdates => Pick("Check when the program starts", "بررسی هنگام شروع برنامه");
+    public static string CheckForUpdatesHint => Pick("Asks GitHub for the latest version; installs nothing by itself", "آخرین نسخه را از GitHub می‌پرسد و خودش چیزی نصب نمی‌کند");
+    public static string CheckNow => Pick("Check now", "بررسی");
+    public static string Checking => Pick("Checking...", "در حال بررسی...");
+    public static string NoNewerVersion => Pick("This is the latest version", "آخرین نسخه را دارید");
+    public static string CheckFailed => Pick("GitHub could not be reached", "دسترسی به GitHub ممکن نشد");
+    public static string Installing => Pick("Downloading...", "در حال دانلود...");
+    public static string InstallHint => Pick("Saves these settings and restarts the program", "تنظیمات را ذخیره و برنامه را دوباره اجرا می‌کند");
+    public static string InstallFailed => Pick("The update failed; the present version is unchanged", "به‌روزرسانی انجام نشد؛ نسخهٔ فعلی تغییری نکرد");
+    public static string ReleaseNotes => Pick("What is new and manual download", "تغییرات نسخه‌ها و دانلود دستی");
+    public static string OpenPage => Pick("Open page", "باز کردن صفحه");
     public static string Address => Pick("IP address or host name", "آی‌پی یا نام دامنه");
     public static string Label => Pick("Label (optional)", "برچسب (اختیاری)");
     public static string AddTarget => Pick("+  Add address", "+  افزودن آدرس");
@@ -67,6 +79,13 @@ internal static class Strings
     public static void Use(UiLanguage language) =>
         IsPersian = language == UiLanguage.Persian
             || (language == UiLanguage.Auto && CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa");
+
+    public static string GetVersion(Version version) => Pick("Version ", "نسخهٔ ") + version;
+
+    public static string GetInstall(Version version) => Pick("Update to ", "به‌روزرسانی به ") + version;
+
+    public static string DescribeUpdate(Version version) =>
+        Pick($"Version {version} is available. Click to update.", $"نسخهٔ {version} آماده است. برای به‌روزرسانی کلیک کنید.");
 
     public static string GetName(PingTarget target) =>
         target.Label.Length > 0 ? target.Label + " (" + target.Address + ")" : target.Address;

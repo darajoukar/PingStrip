@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0
+
+**New**
+
+- Icon buttons in the hover window and the large chart: pause or resume pinging, outage history and settings
+- **Settings > Updates** finds the latest version, installs it and restarts the program
+- Optional check for a new version when the program starts (off at first)
+
+**Improved**
+
+- The hover window stays open while the mouse is over it
+
+**Fixed**
+
+- The hover window no longer reappears over the menu or the large chart after a click on the strip
+- Exiting no longer sometimes leaves a hidden process that locks `PingStrip.exe` until Windows restarts
+
 ## 1.2.0
 
 **New**
