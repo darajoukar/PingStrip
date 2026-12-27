@@ -18,10 +18,12 @@ internal sealed class Notifier : IDisposable
     private readonly Timer _hide = new() { Interval = VisibleMs };
     private readonly List<string> _lines = new();
     private bool _hasFailure;
+    private Action? _onClick;
 
     public Notifier()
     {
         _icon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        _icon.BalloonTipClicked += delegate { _onClick?.Invoke(); };
         _collect.Tick += delegate { Show(); };
         _hide.Tick += delegate
         {
@@ -30,8 +32,14 @@ internal sealed class Notifier : IDisposable
         };
     }
 
-    public void Add(string line, bool isFailure)
+    /// <param name="line">Text of the notification.</param>
+    /// <param name="isFailure">Shows a warning sign.</param>
+    /// <param name="onClick">Runs when the notification is clicked.</param>
+    public void Add(string line, bool isFailure, Action? onClick = null)
     {
+        if (_lines.Count == 0)
+            _onClick = null;
+        _onClick ??= onClick;
         _lines.Add(line);
         _hasFailure |= isFailure;
         _collect.Start();

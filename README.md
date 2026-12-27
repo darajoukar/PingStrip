@@ -40,6 +40,7 @@
 - **Hover window:** state, a chart of the last minute, minimum, average, maximum, jitter and loss, with buttons to pause and to open the outage history and settings
 - **One-hour chart:** click an address to open it, and copy a report for your internet provider
 - **Outage history:** every outage in a CSV file, with a hint whether the problem is in your own network or beyond the router
+- **Updates:** install the latest version from the settings, with an optional check when the program starts
 - **Fits in:** follows the light or dark taskbar at any side of the screen, moves aside for the system tray, and shrinks when the taskbar gets crowded
 - **Small:** a single file of about 100 KB, no installer, no administrator rights, nothing else to install
 
@@ -56,6 +57,8 @@ The program is not code-signed, so SmartScreen may show a warning the first time
 ```powershell
 Get-FileHash PingStrip.exe
 ```
+
+**Update:** open **Settings > Updates** and choose **Check now** (from version 1.3.0 on). The download is compared with its published checksum before it is installed.
 
 **Uninstall:** turn off **Start with Windows** in settings, choose **Exit** from the right-click menu, then delete `PingStrip.exe` and the folder `%APPDATA%\PingStrip`.
 
@@ -88,7 +91,7 @@ The strip appears on the primary display only. It hides its labels and shortens 
 
 ## Privacy
 
-PingStrip sends pings to the addresses you enter, and DNS lookups for host names. When an address stops replying, it also pings your router. It sends nothing else and collects nothing.
+PingStrip sends pings to the addresses you enter, and DNS lookups for host names. When an address stops replying, it also pings your router. It contacts GitHub only when you check for or install an update, or when you turn on the check at program start. It sends nothing else and collects nothing.
 
 ## Contributing
 

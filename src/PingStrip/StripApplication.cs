@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace PingStrip;
@@ -11,7 +13,14 @@ namespace PingStrip;
 /// <summary>Connects settings, ping loops, the taskbar strip and its menu.</summary>
 internal sealed class StripApplication : IDisposable
 {
+    // The network is often not ready yet right after sign-in.
+    private const int UpdateCheckDelayMs = 10000;
+    private const int UpdateCheckRetryMs = 60000;
+    private const int UpdateCheckAttempts = 3;
+    private const int ExitCheckMs = 50;
+
     private readonly string _settingsPath;
+    private readonly string _programPath;
     private readonly MonitorActions _actions;
     private readonly TaskbarStrip _strip;
     private readonly ContextMenuStrip _menu = new();
@@ -22,17 +31,28 @@ internal sealed class StripApplication : IDisposable
     private SettingsForm? _settingsForm;
     private HistoryForm? _historyForm;
     private bool _isPaused;
+    private Version? _newerVersion;
 
-    public StripApplication(string settingsPath)
+    public StripApplication(string settingsPath, string programPath)
     {
+        _programPath = programPath;
         _settingsPath = settingsPath;
         _settings = SettingsStore.Load(settingsPath);
         _outageLog = new OutageLog(Path.Combine(Path.GetDirectoryName(settingsPath)!, "outages.csv"));
-        _actions = new MonitorActions(ShowSettings, TogglePause, OpenOutageLog);
+        _actions = new MonitorActions(() => ShowSettings(), TogglePause, OpenOutageLog);
         _strip = new TaskbarStrip(ShowMenu, ShowHistory, _actions);
     }
 
-    public void Start() => Apply(_settings);
+    /// <summary>An update was installed; the new version has to be started.</summary>
+    public bool IsRestartNeeded { get; private set; }
+
+    public void Start()
+    {
+        Apply(_settings);
+        _ = Updater.CleanUpAsync(_programPath);
+        if (_settings.CheckForUpdates)
+            CheckForUpdate();
+    }
 
     public void Dispose()
     {
@@ -80,6 +100,26 @@ internal sealed class StripApplication : IDisposable
         foreach (PingMonitor monitor in _monitors)
             Interrupt(monitor);
         Apply(_settings);
+    }
+
+    private async void CheckForUpdate()
+    {
+        await Task.Delay(UpdateCheckDelayMs);
+        for (int attempt = 1; attempt <= UpdateCheckAttempts; attempt++)
+        {
+            try
+            {
+                _newerVersion = await Updater.FindNewerAsync(CancellationToken.None);
+                if (_newerVersion != null)
+                    _notifier.Add(Strings.DescribeUpdate(_newerVersion), false, () => ShowSettings(true));
+                return;
+            }
+            catch (Exception exception) when (Updater.IsExpected(exception))
+            {
+                // Not worth a message, because nobody asked just now; the settings window shows such errors.
+                await Task.Delay(UpdateCheckRetryMs);
+            }
+        }
     }
 
     private void OnUpdated()
@@ -176,18 +216,23 @@ internal sealed class StripApplication : IDisposable
     {
         _menu.Items.Clear();
         _menu.RightToLeft = Strings.IsPersian ? RightToLeft.Yes : RightToLeft.No;
+        if (_newerVersion != null)
+        {
+            _menu.Items.Add(Strings.GetInstall(_newerVersion), null, delegate { ShowSettings(true); });
+            _menu.Items.Add(new ToolStripSeparator());
+        }
         _menu.Items.Add(Strings.SettingsMenu, null, delegate { ShowSettings(); });
         _menu.Items.Add(_isPaused ? Strings.Resume : Strings.Pause, null, delegate { TogglePause(); });
         _menu.Items.Add(Strings.OutageHistory, null, delegate { OpenOutageLog(); });
         _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(Strings.Exit, null, delegate { Application.Exit(); });
+        _menu.Items.Add(Strings.Exit, null, delegate { Exit(); });
 
         // Without foreground the menu would stay open after a click elsewhere.
         Native.SetForegroundWindow(_menu.Handle);
         _menu.Show(Cursor.Position, ToolStripDropDownDirection.AboveRight);
     }
 
-    private void ShowSettings()
+    private void ShowSettings(bool showUpdates = false)
     {
         if (_settingsForm != null)
         {
@@ -196,12 +241,32 @@ internal sealed class StripApplication : IDisposable
         }
 
         SettingsTheme.Refresh();
-        using (_settingsForm = new SettingsForm(_settings))
+        bool isUpdateInstalled;
+        using (_settingsForm = new SettingsForm(_settings, _programPath, _newerVersion, showUpdates))
         {
             if (_settingsForm.ShowDialog() == DialogResult.OK)
                 Save(_settingsForm.Result, _settingsForm.RunAtSignIn);
+            isUpdateInstalled = _settingsForm.IsUpdateInstalled;
         }
         _settingsForm = null;
+        if (isUpdateInstalled)
+        {
+            IsRestartNeeded = true;
+            Exit();
+        }
+    }
+
+    /// <summary>Ends the program after the last replies. Windows can keep a process that ends during a ping, and its file, until a restart.</summary>
+    private async void Exit()
+    {
+        _settingsForm?.Close();
+        _historyForm?.Close();
+        StopMonitors();
+        _strip.Dispose();
+        var elapsed = Stopwatch.StartNew();
+        while (PingMonitor.IsAnyWaiting && elapsed.ElapsedMilliseconds < AppSettings.MaxTimeoutMs)
+            await Task.Delay(ExitCheckMs);
+        Application.Exit();
     }
 
     private void Save(AppSettings settings, bool runAtSignIn)

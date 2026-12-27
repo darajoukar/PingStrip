@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace PingStrip;
@@ -17,6 +19,7 @@ internal sealed class SettingsForm : Form
     private readonly NavButton _targetsPage = new() { Text = Strings.TargetsPage, Checked = true };
     private readonly NavButton _appearancePage = new() { Text = Strings.AppearancePage };
     private readonly NavButton _generalPage = new() { Text = Strings.GeneralPage };
+    private readonly NavButton _updatesPage = new() { Text = Strings.UpdatesPage };
     private readonly NumericUpDown _interval;
     private readonly NumericUpDown _timeout;
     private readonly NumericUpDown _warning;
@@ -30,11 +33,23 @@ internal sealed class SettingsForm : Form
     private readonly RoundButton _failureColor;
     private readonly ToggleSwitch _notifyOutages = new();
     private readonly ToggleSwitch _logOutages = new();
+    private readonly ToggleSwitch _checkForUpdates = new();
+    private readonly RoundButton _update = new() { Width = 170 };
+    private readonly CancellationTokenSource _closing = new();
+    private readonly string _programPath;
+    private Label? _updateStatus;
+    private Version? _newerVersion;
     private readonly ToggleSwitch _runAtSignIn = new() { Checked = StartupRegistration.IsEnabled };
 
-    public SettingsForm(AppSettings settings)
+    /// <param name="settings">Present settings.</param>
+    /// <param name="programPath">The file an update replaces.</param>
+    /// <param name="newerVersion">A newer version that is already known.</param>
+    /// <param name="showUpdates">Opens the page for updates first.</param>
+    public SettingsForm(AppSettings settings, string programPath, Version? newerVersion = null, bool showUpdates = false)
     {
         Result = settings;
+        _programPath = programPath;
+        _newerVersion = newerVersion;
         _interval = CreateNumber(settings.IntervalMs, AppSettings.MinIntervalMs, AppSettings.MaxIntervalMs, 100);
         _timeout = CreateNumber(settings.TimeoutMs, AppSettings.MinTimeoutMs, AppSettings.MaxTimeoutMs, 100);
         _warning = CreateNumber(settings.WarningMs, 0, AppSettings.MaxWarningMs, 10);
@@ -45,6 +60,7 @@ internal sealed class SettingsForm : Form
         _outageThreshold = CreateNumber(settings.OutageThreshold, AppSettings.MinOutageThreshold, AppSettings.MaxOutageThreshold, 1);
         _notifyOutages.Checked = settings.NotifyOutages;
         _logOutages.Checked = settings.LogOutages;
+        _checkForUpdates.Checked = settings.CheckForUpdates;
         _successColor = CreateColorButton(settings.SuccessColor);
         _warningColor = CreateColorButton(settings.WarningColor);
         _failureColor = CreateColorButton(settings.FailureColor);
@@ -72,6 +88,9 @@ internal sealed class SettingsForm : Form
         foreach (PingTarget target in settings.Targets)
             AddTarget(target);
         _addTarget.Click += delegate { AddTarget(new PingTarget()).Address.Focus(); };
+        ShowUpdate(newerVersion == null ? "" : Strings.InstallHint);
+        if (showUpdates)
+            _updatesPage.Checked = true;
         ResumeLayout(true);
         UpdatePreview();
     }
@@ -79,6 +98,16 @@ internal sealed class SettingsForm : Form
     public AppSettings Result { get; private set; }
 
     public bool RunAtSignIn => _runAtSignIn.Checked;
+
+    /// <summary>The program file was replaced, so the program has to restart.</summary>
+    public bool IsUpdateInstalled { get; private set; }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (!e.Cancel)
+            _closing.Cancel();
+    }
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -116,13 +145,14 @@ internal sealed class SettingsForm : Form
         root.SetColumnSpan(_preview, 2);
 
         var navigation = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, Margin = new Padding(0, 0, 14, 0) };
-        navigation.Controls.AddRange(new Control[] { _targetsPage, _appearancePage, _generalPage });
+        navigation.Controls.AddRange(new Control[] { _targetsPage, _appearancePage, _generalPage, _updatesPage });
         root.Controls.Add(navigation, 0, 2);
 
         var pages = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         AddPage(pages, _targetsPage, _targetCard, _addTarget);
         AddPage(pages, _appearancePage, CreateBarCard(), CreateColorCard());
         AddPage(pages, _generalPage, CreatePingCard(), CreateNotificationCard(), CreateWindowsCard());
+        AddPage(pages, _updatesPage, CreateUpdateCard());
         root.Controls.Add(pages, 1, 2);
 
         Control footer = CreateFooter();
@@ -184,6 +214,75 @@ internal sealed class SettingsForm : Form
         return card;
     }
 
+    private Card CreateUpdateCard()
+    {
+        _update.Click += delegate
+        {
+            if (_newerVersion == null)
+                CheckForUpdate();
+            else
+                InstallUpdate(_newerVersion);
+        };
+        var openPage = new RoundButton { Text = Strings.OpenPage, Width = _update.Width };
+        openPage.Click += delegate { Process.Start(new ProcessStartInfo(Updater.LatestReleaseUrl) { UseShellExecute = true })?.Dispose(); };
+
+        var card = new Card();
+        _updateStatus = AddRow(card, Strings.GetVersion(Updater.CurrentVersion), "", _update);
+        AddRow(card, Strings.CheckForUpdates, Strings.CheckForUpdatesHint, _checkForUpdates);
+        AddRow(card, Strings.ReleaseNotes, null, openPage);
+        return card;
+    }
+
+    private async void CheckForUpdate()
+    {
+        ShowUpdate(Strings.Checking, false);
+        try
+        {
+            _newerVersion = await Updater.FindNewerAsync(_closing.Token);
+            if (!IsDisposed)
+                ShowUpdate(_newerVersion == null ? Strings.NoNewerVersion : Strings.InstallHint);
+        }
+        catch (Exception exception) when (Updater.IsExpected(exception))
+        {
+            if (!IsDisposed)
+                ShowUpdate(Strings.CheckFailed);
+        }
+    }
+
+    private async void InstallUpdate(Version version)
+    {
+        if (!TryReadResult())
+            return;
+
+        ShowUpdate(Strings.Installing, false);
+        try
+        {
+            await Updater.InstallAsync(version, _programPath, _closing.Token);
+        }
+        catch (Exception exception) when (Updater.IsExpected(exception))
+        {
+            if (!IsDisposed)
+                ShowUpdate(Strings.InstallFailed);
+            return;
+        }
+        IsUpdateInstalled = true;
+        // Read again, because the fields could be changed during the download.
+        Save();
+        if (DialogResult != DialogResult.OK)
+            DialogResult = DialogResult.Cancel;
+    }
+
+    private void ShowUpdate(string status, bool isReady = true)
+    {
+        _updateStatus!.Text = status;
+        _updateStatus.Visible = status.Length > 0;
+        _update.Text = _newerVersion == null ? Strings.CheckNow : Strings.GetInstall(_newerVersion);
+        _update.AccessibleName = _update.Text;
+        _update.Fill = _newerVersion == null ? SettingsTheme.Card : SettingsTheme.Accent;
+        _update.Enabled = isReady;
+        _update.Invalidate();
+    }
+
     private Control CreateFooter()
     {
         var save = new RoundButton { Text = Strings.Save, Fill = SettingsTheme.Accent, Margin = Padding.Empty };
@@ -215,7 +314,8 @@ internal sealed class SettingsForm : Form
         pages.Controls.Add(page);
     }
 
-    private static void AddRow(Card card, string title, string? hint, Control control)
+    /// <summary>Returns the label of the hint, if there is one.</summary>
+    private static Label? AddRow(Card card, string title, string? hint, Control control)
     {
         control.AccessibleName = title;
         if (control is NumericUpDown or ComboBox)
@@ -225,8 +325,9 @@ internal sealed class SettingsForm : Form
 
         var text = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Left, FlowDirection = FlowDirection.TopDown, Margin = Padding.Empty, WrapContents = false };
         text.Controls.Add(new Label { AutoSize = true, Text = title, Margin = Padding.Empty });
-        if (hint != null)
-            text.Controls.Add(new Label { AutoSize = true, ForeColor = SettingsTheme.SubtleText, Text = hint, Margin = Padding.Empty });
+        Label? hintLabel = hint == null ? null : new Label { AutoSize = true, ForeColor = SettingsTheme.SubtleText, Text = hint, Margin = Padding.Empty };
+        if (hintLabel != null)
+            text.Controls.Add(hintLabel);
 
         var row = new TableLayoutPanel { BackColor = SettingsTheme.Card, ColumnCount = 2, Dock = DockStyle.Fill, Height = 42, Margin = new Padding(0, 1, 0, 0) };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -235,6 +336,7 @@ internal sealed class SettingsForm : Form
         row.Controls.Add(text, 0, 0);
         row.Controls.Add(control, 1, 0);
         card.Controls.Add(row);
+        return hintLabel;
     }
 
     private TargetRow AddTarget(PingTarget target)
@@ -266,7 +368,7 @@ internal sealed class SettingsForm : Form
     private void UpdatePreview()
     {
         _status.ForeColor = SettingsTheme.SubtleText;
-        _status.Text = "PingStrip " + new Version(Application.ProductVersion).ToString(3);
+        _status.Text = "PingStrip " + Updater.CurrentVersion;
         _preview.Update(ReadSettings());
     }
 
@@ -283,6 +385,7 @@ internal sealed class SettingsForm : Form
         Offset = (int)_offset.Value,
         NotifyOutages = _notifyOutages.Checked,
         LogOutages = _logOutages.Checked,
+        CheckForUpdates = _checkForUpdates.Checked,
         OutageThreshold = (int)_outageThreshold.Value,
         SuccessColor = (string)_successColor.Tag,
         WarningColor = (string)_warningColor.Tag,
@@ -290,6 +393,13 @@ internal sealed class SettingsForm : Form
     };
 
     private void Save()
+    {
+        if (TryReadResult())
+            DialogResult = DialogResult.OK;
+    }
+
+    /// <summary>Puts valid settings in <see cref="Result"/>, or shows what is wrong.</summary>
+    private bool TryReadResult()
     {
         AppSettings settings = ReadSettings();
         TargetRow? invalid = _targetRows.FirstOrDefault(row =>
@@ -300,12 +410,12 @@ internal sealed class SettingsForm : Form
             _status.ForeColor = SettingsTheme.Error;
             _status.Text = invalid != null ? Strings.InvalidAddress : Strings.NoTargets;
             (invalid ?? _targetRows[0]).Address.Focus();
-            return;
+            return false;
         }
 
         settings.Normalize();
         Result = settings;
-        DialogResult = DialogResult.OK;
+        return true;
     }
 
     private NumericUpDown CreateNumber(int value, int min, int max, int step)

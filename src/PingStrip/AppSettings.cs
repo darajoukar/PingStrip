@@ -60,6 +60,9 @@ public sealed class AppSettings
     /// <summary>Write every outage to outages.csv beside the settings.</summary>
     public bool LogOutages { get; set; } = true;
 
+    /// <summary>Ask GitHub for a newer version when the program starts.</summary>
+    public bool CheckForUpdates { get; set; }
+
     /// <summary>Failed pings in a row that count as an outage.</summary>
     public int OutageThreshold { get; set; } = 5;
 
